@@ -1,0 +1,12 @@
+ROOT_DIR := $(realpath ../../..)
+include $(ROOT_DIR)/config.mk
+PROJECT_HOME ?= /home/jameszhang23/CS254/Triton_2_Vortex_Compiler
+PROJECT := native_attention
+CONFIGS += -DVX_CFG_EXT_TCU_ENABLE -DVX_CFG_EXT_DXA_ENABLE -DVX_CFG_TCU_WGMMA_ENABLE -DVX_CFG_NUM_WARPS=16 -DVX_CFG_ISSUE_WIDTH=4
+SRCS := $(PROJECT_HOME)/baselines/vortex_native/driver.cpp
+VX_SRCS := $(PROJECT_HOME)/baselines/vortex_native/attention/kernel.cpp
+CXXFLAGS += -I$(PROJECT_HOME)/baselines/vortex_native/attention
+VX_HDRS := $(PROJECT_HOME)/baselines/vortex_native/attention/abi.h
+HDRS := $(VX_HDRS)
+KERNEL_LIB := vortex2
+include ../common.mk
