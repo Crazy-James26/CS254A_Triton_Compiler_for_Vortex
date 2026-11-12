@@ -16,10 +16,13 @@ project=/home/jameszhang23/CS254/Triton_2_Vortex_Compiler
 work=/scratch/jameszhang23/Triton_2_Vortex_Compiler/node-env
 source "$project/scripts/host_env.sh"
 mkdir -p "$work"
-# c03 is covered by this project's active P6 allocations. Copy only its
-# immutable reusable environment, never live per-experiment scratch.
+source_node=${1:-c03}
+case "$source_node" in c03|c04) ;; *) exit 1 ;; esac
+if [ "$(hostname -s)" = "$source_node" ]; then exit 1; fi
+# The source must have an active project allocation. Copy its reusable
+# environment, never per-experiment scratch or another project's files.
 rsync -a --exclude=build_functional --exclude='tmp*' --exclude=__pycache__ \
-    c03:/scratch/jameszhang23/Triton_2_Vortex_Compiler/node-env/ "$work/"
+    "$source_node":/scratch/jameszhang23/Triton_2_Vortex_Compiler/node-env/ "$work/"
 export LD_LIBRARY_PATH="$work/build/sw/runtime:$LD_LIBRARY_PATH" VORTEX_DRIVER=simx
 cd "$work/build/tests/regression/sgemm_tcu_wg_dxa_mcast"
 ./sgemm_tcu_wg_dxa_mcast -m64 -n64 -k64

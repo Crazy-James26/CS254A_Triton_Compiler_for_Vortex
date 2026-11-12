@@ -12,6 +12,10 @@ sys.path.insert(0, str(ROOT))
 from benchmarks.records import load_records
 from benchmarks.compare import matched_speedup
 
+# Preserve the original delivery while optimization appends new raw records.
+RAW_RESULTS = ROOT/'experiments/snapshots/P0_P6_results.jsonl'
+if not RAW_RESULTS.exists(): RAW_RESULTS = ROOT/'experiments/results.jsonl'
+
 
 def timestamp(record):
     match = re.search(r'\d{8}T\d{12}Z', record['run_id'])
@@ -34,7 +38,7 @@ def collect():
     cases = []
     for workload in ['gemm', 'attention']:
         cases.extend(json.loads((ROOT/f'benchmarks/cases/{workload}.json').read_text())['cases'])
-    records = load_records(ROOT/'experiments/results.jsonl')
+    records = load_records(RAW_RESULTS)
     hardware = json.loads((ROOT/'experiments/configs/vortex.json').read_text())['variants']['tensor_dxa']['sha256']
     phases = {f'P{i}': i for i in range(7)}
     selected, rows = {}, []
@@ -147,7 +151,7 @@ def main():
     table += ['', 'TIMEOUT means numerically unverified within the recorded deadline. '
               'A previous short timeout does not invalidate a later complete passing run.', '']
     (ROOT/'reports/results_tables.md').write_text('\n'.join(table))
-    raw = ROOT/'experiments/results.jsonl'
+    raw = RAW_RESULTS
     manifest = dict(raw_results_sha256=hashlib.sha256(raw.read_bytes()).hexdigest(),
                     raw_records=sum(bool(line.strip()) for line in raw.read_text().splitlines()),
                     effective_records=len(records), selected_primary_cases=len(primary),

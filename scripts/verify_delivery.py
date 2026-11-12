@@ -17,12 +17,14 @@ from benchmarks.records import load_records
 from benchmarks.compare import matched_speedup
 from backend.vortex.binary import wgmma_instructions
 
-records = load_records(ROOT/'experiments/results.jsonl')
+raw = ROOT/'experiments/snapshots/P0_P6_results.jsonl'
+if not raw.exists(): raw = ROOT/'experiments/results.jsonl'
+records = load_records(raw)
 by_id = {record['run_id']: record for record in records}
 summary = json.loads((ROOT/'experiments/summaries/final_results.json').read_text())
 manifest = json.loads((ROOT/'reports/evaluation_manifest.json').read_text())
 assert not manifest['provisional']
-assert manifest['raw_results_sha256'] == hashlib.sha256((ROOT/'experiments/results.jsonl').read_bytes()).hexdigest()
+assert manifest['raw_results_sha256'] == hashlib.sha256(raw.read_bytes()).hexdigest()
 primary = [r for r in summary['rows'] if r['primary'] and r['implementation'] == 'triton_t2']
 assert len(primary) == 16
 assert sum(r['status'] == 'PASS' for r in primary) == 10

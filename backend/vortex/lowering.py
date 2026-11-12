@@ -737,7 +737,7 @@ class Lowerer:
 #include <math.h>
 '''
         if self.tensor_call_sites: helpers += '#include <vx_tensor.h>\n'
-        if self.pack_dot_b:
+        if self.pack_dot_b and self.tensor_call_sites:
             helpers += 'using PackedTcu = vortex::tensor::wgmma_context<4, vortex::tensor::fp16, vortex::tensor::fp32, false, 8>;\n'
         if self.dxa_descriptors: helpers += '#include <vx_dxa.h>\n#include <vx_barrier.h>\n'
         body = '\n'.join(self.lines)

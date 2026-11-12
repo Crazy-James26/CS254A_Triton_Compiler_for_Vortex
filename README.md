@@ -24,11 +24,13 @@ individual cases, timeout/resume, numerical checks and plot regeneration.
 including timeouts. [Raw records](experiments/results.jsonl) preserve failed and
 interrupted attempts; [summaries](experiments/summaries/final_results.csv) contain
 only supported measurements with missing metrics left empty.
-# Continuing optimization
+
+## Continuing optimization
 
 The user has requested at least five additional optimization rounds. Follow
 [the round goals](doc/optimization_goals.md) and the evidence in
-[R1](reports/optimization/R1.md) and [R2](reports/optimization/R2.md).
+[R1](reports/optimization/R1.md), [R2](reports/optimization/R2.md),
+[R3](reports/optimization/R3.md), and [R4](reports/optimization/R4.md).
 The original P0–P6 report is a retained delivery snapshot; its coverage counts
 must not be read as the current optimization status. New acceptance requires
 complete 1024 GEMM/attention verification; 2048 GEMM is no longer required.

@@ -8,6 +8,7 @@ import triton.language as tl
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import test_end_to_end as baseline
 from baselines.cpu.reference import gemm_reference
+from kernels.copy import copy_kernel
 
 
 @triton.jit
@@ -30,6 +31,15 @@ class ViewLifetime(unittest.TestCase):
     implementation = 'triton_t1_view_observer'
     options = dict(enable_wgmma=True, reuse_local_buffers=True, direct_b_views=True)
     compile_and_run = baseline.EndToEnd.compile_and_run
+
+    def test_pack_option_on_copy(self):
+        self.options = dict(self.options, pack_dot_b=True)
+        values = np.arange(37, dtype=np.float32)
+        output = np.full_like(values, np.nan)
+        self.compile_and_run(copy_kernel,
+            dict(x='*fp32', y='*fp32', count='i32', BLOCK='constexpr'), dict(BLOCK=32),
+            (2,), [values, output, 37], values, output,
+            expected_probes=dict(tcu_retired_uops=0, dxa_transfers=0))
 
     def test_source_observed_after_dot(self):
         rng = np.random.default_rng(31)

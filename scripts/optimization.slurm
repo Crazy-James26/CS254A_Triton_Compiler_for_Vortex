@@ -6,8 +6,8 @@
 #SBATCH --nodelist=c04
 #SBATCH --nodes=1
 #SBATCH --ntasks=1
-#SBATCH --cpus-per-task=4
-#SBATCH --mem=4G
+#SBATCH --cpus-per-task=1
+#SBATCH --mem=1G
 #SBATCH --time=01:00:00
 #SBATCH --output=/home/jameszhang23/CS254/Triton_2_Vortex_Compiler/experiments/runs/optimization-%j.log
 

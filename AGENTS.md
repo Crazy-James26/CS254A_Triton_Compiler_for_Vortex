@@ -19,4 +19,9 @@ gate before starting the next; never report an unexecuted test as passing.
   a constraint or decision; avoid boilerplate narration and unnecessary machinery.
 - Clean only this project's unused scratch intermediates after preserving useful
   evidence. Never delete active builds, other projects' files, or raw result logs.
-- P7 is optional and outside the current P0–P6 request.
+- Continue the requested R1–R5 optimization rounds in `doc/optimization_goals.md`.
+  Finish at least five rounds; after each, record measured bottlenecks and the
+  next objective. New sweeps exclude 2048 GEMM. Required 1024 cases need complete
+  CPU-checked outputs and timed cycles; a timeout does not satisfy that gate.
+- Request one host CPU per independent SimX process and parallelize independent
+  cases. c04 may allocate two logical threads for one requested physical core.

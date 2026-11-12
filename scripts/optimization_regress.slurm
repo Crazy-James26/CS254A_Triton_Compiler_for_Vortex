@@ -19,8 +19,15 @@ export PYTHONPATH="$project${PYTHONPATH:+:$PYTHONPATH}" TRITON_OPT_PHASE=R5
 export TRITON_VORTEX_EVENT_TIMEOUT_NS=300000000000
 mkdir -p "$TMPDIR" "$TRITON_VORTEX_WORK"
 cd "$work"
+if [ "${1:-all}" = view ]; then
+    # Keep the two launches isolated because device reopening is unsupported.
+    "$python" "$project/tests/compiler/test_view_lifetime.py" ViewLifetime.test_source_observed_after_dot -v
+    "$python" "$project/tests/compiler/test_view_lifetime.py" ViewLifetime.test_pack_option_on_copy -v
+    exit
+fi
 "$python" -m unittest discover -s "$project/tests/baselines" -v
 "$python" "$project/scripts/compiler_regressions.py" P4
 "$python" "$project/tests/compiler/test_local_reuse.py" -v
 "$python" "$project/tests/compiler/test_wide.py" -v
-"$python" "$project/tests/compiler/test_view_lifetime.py" -v
+"$python" "$project/tests/compiler/test_view_lifetime.py" ViewLifetime.test_source_observed_after_dot -v
+"$python" "$project/tests/compiler/test_view_lifetime.py" ViewLifetime.test_pack_option_on_copy -v
