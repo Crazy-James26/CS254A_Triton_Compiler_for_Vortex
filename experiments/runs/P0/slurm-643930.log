@@ -1,0 +1,26 @@
+source_copy: ['rsync', '-a', '--exclude=.git', '/home/jameszhang23/CS254/Triton_2_Vortex_Compiler/external/vortex/', '/scratch/jameszhang23/Triton_2_Vortex_Compiler/p0-643899/vortex/']
+source_copy: PASS
+versions: ['bash', '-ec', 'hostname; uname -a; python3 --version; "$CXX" --version; cmake --version; /home/jameszhang23/CS254/vortex-tools/llvm-vortex/bin/clang --version; /home/jameszhang23/CS254/vortex-tools/llvm-vortex/bin/llvm-config --version; /home/jameszhang23/CS254/vortex-tools/riscv32-gnu-toolchain/bin/riscv32-unknown-elf-gcc --version']
+versions: PASS
+third_party: ['make', '-C', '/scratch/jameszhang23/Triton_2_Vortex_Compiler/p0-643899/vortex/third_party']
+third_party: PASS
+ordinary_configure: ['/scratch/jameszhang23/Triton_2_Vortex_Compiler/p0-643899/vortex/configure', '--xlen=32', '--tooldir=/home/jameszhang23/CS254/vortex-tools']
+ordinary_configure: PASS
+ordinary_kernel_lib: ['make', '-C', 'sw/kernel', 'CONFIGS=']
+ordinary_kernel_lib: PASS
+ordinary_stub: ['make', '-C', 'sw/runtime/stub']
+ordinary_stub: PASS
+ordinary_app: ['make', '-C', 'tests/regression/sgemm', 'CONFIGS=']
+ordinary_app: PASS
+ordinary_smoke: ['env', 'CONFIGS=', './ci/blackbox.sh', '--driver=simx', '--app=sgemm', '--args=-n64']
+ordinary_smoke: PASS
+tensor_dxa_configure: ['/scratch/jameszhang23/Triton_2_Vortex_Compiler/p0-643899/vortex/configure', '--xlen=32', '--tooldir=/home/jameszhang23/CS254/vortex-tools']
+tensor_dxa_configure: PASS
+tensor_dxa_kernel_lib: ['make', '-C', 'sw/kernel', 'CONFIGS=-DVX_CFG_EXT_TCU_ENABLE -DVX_CFG_EXT_DXA_ENABLE -DVX_CFG_TCU_WGMMA_ENABLE -DVX_CFG_NUM_WARPS=16 -DVX_CFG_ISSUE_WIDTH=4']
+tensor_dxa_kernel_lib: PASS
+tensor_dxa_stub: ['make', '-C', 'sw/runtime/stub']
+tensor_dxa_stub: PASS
+tensor_dxa_app: ['make', '-C', 'tests/regression/sgemm_tcu_wg_dxa_mcast', 'CONFIGS=-DVX_CFG_EXT_TCU_ENABLE -DVX_CFG_EXT_DXA_ENABLE -DVX_CFG_TCU_WGMMA_ENABLE -DVX_CFG_NUM_WARPS=16 -DVX_CFG_ISSUE_WIDTH=4']
+tensor_dxa_app: PASS
+tensor_dxa_smoke: ['env', 'CONFIGS=-DVX_CFG_EXT_TCU_ENABLE -DVX_CFG_EXT_DXA_ENABLE -DVX_CFG_TCU_WGMMA_ENABLE -DVX_CFG_NUM_WARPS=16 -DVX_CFG_ISSUE_WIDTH=4', './ci/blackbox.sh', '--driver=simx', '--app=sgemm_tcu_wg_dxa_mcast', '--args=-m64 -n64 -k64']
+tensor_dxa_smoke: PASS

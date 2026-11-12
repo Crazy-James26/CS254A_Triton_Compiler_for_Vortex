@@ -1,0 +1,29 @@
+# P0–P6 goals and phase gates
+
+The attached implementation plan is authoritative for scope. This checklist
+tracks execution; it does not alter the original. Status vocabulary:
+NOT_STARTED, IN_PROGRESS, COMPLETE. COMPLETE requires linked acceptance evidence.
+
+| Phase | Goal | Acceptance gate | Status |
+| --- | --- | --- | --- |
+| P0 | Establish a reproducible Vortex v3.0/Triton environment and audit the compiler/hardware interface. | Pin commits/tools/build configuration; reproduce an ordinary native kernel and a native TCU/DXA kernel; establish ISA/ABI, launch, WGMMA layout, DXA/barrier, and timed-counter paths. | COMPLETE |
+| P1 | Establish independent CPU references, native GEMM/attention, and a reproducible benchmark runner. | Small native GEMM and attention agree with CPU; all 6 GEMM and 10 attention cases are callable or explicitly unsupported; deterministic inputs, timeout/resume, raw results and error metrics are recorded. | IN_PROGRESS |
+| P2 | Implement actual Triton-source compilation and execution on Vortex. | copy, vector_add, elementwise, masked memory, and small SIMT GEMM pass; preserve TTIR/TTGIR where used, LLVM IR, assembly, binary; validate grid, indexing, ABI and runtime. No substitution with handwritten kernels. | NOT_STARTED |
+| P3 | Lower tl.dot to WGMMA with correct operand/accumulator layouts. | GEMM 64/128/256 pass; all six main sizes and boundary cases receive explicit status; binary/counters prove WGMMA execution; preserve layout analysis and gemm_t1.csv. | NOT_STARTED |
+| P4 | Add eligible DXA staging and correct synchronization. | Multiple shapes pass without deadlock or premature buffer reuse; descriptors/barriers documented; T1/T2 cycles compared under identical settings; record a synchronization/debugging failure and its repair if encountered. T3 pipelining is an enhancement. | NOT_STARTED |
+| P5 | Support causal multihead attention, progressing to tiled fused/streaming execution. | All 10 cases (B=1,H=8,S=64–1024,D=64/128) run automatically with explicit status; supported cases pass numerical checks; target all 10 passing; record algorithm/layout/precision and t0/t2 results. | NOT_STARTED |
+| P6 | Complete reproducible correctness, performance, ablations and course report. | All 16 main shapes have results/reasons; raw JSONL regenerates summaries/figures; compare matched precision/configuration using timed device cycles; separate host/compile time; conclusions cite experiments and counter availability. | NOT_STARTED |
+
+## Execution order
+
+P0 → P1 → P2 → P3 → P4 → P5 → P6. A later phase remains NOT_STARTED until
+the preceding gate passes. P0–P6 share one active chat goal; this file defines
+each phase's separate objective and gate without creating competing active goals.
+
+## Evidence
+
+- Source attachments copied and SHA-256 checked; see `source_manifest.json`.
+- P0: [environment audit](../docs/phases/P0_environment.md).
+- P0 gate passed: native job 643930, repeatability job 643934, frontend job
+  643917; raw logs, ELF, config and JSONL retained in experiments/.
+- P1: preparing references and native adapters. P2–P6: no execution yet.

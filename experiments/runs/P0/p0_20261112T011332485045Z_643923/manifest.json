@@ -1,0 +1,121 @@
+{
+  "run_id": "p0_20261112T011332485045Z_643923",
+  "phase": "P0",
+  "host": "c00",
+  "job_id": "643923",
+  "work": "/scratch/jameszhang23/Triton_2_Vortex_Compiler/p0-643899",
+  "vortex_commit": "942e381aadd9660128470dc5c0d18ad27d7e0a4b",
+  "steps": [
+    {
+      "name": "source_copy",
+      "command": [
+        "rsync",
+        "-a",
+        "--exclude=.git",
+        "/home/jameszhang23/CS254/Triton_2_Vortex_Compiler/external/vortex/",
+        "/scratch/jameszhang23/Triton_2_Vortex_Compiler/p0-643899/vortex/"
+      ],
+      "cwd": "/scratch/jameszhang23/Triton_2_Vortex_Compiler/p0-643899",
+      "log": "/home/jameszhang23/CS254/Triton_2_Vortex_Compiler/experiments/runs/P0/p0_20261112T011332485045Z_643923/source_copy.log",
+      "returncode": 0,
+      "status": "PASS",
+      "wall_time_seconds": 0.9772961321286857
+    },
+    {
+      "name": "versions",
+      "command": [
+        "bash",
+        "-ec",
+        "hostname; uname -a; python3 --version; g++ --version; cmake --version; /home/jameszhang23/CS254/vortex-tools/llvm-vortex/bin/clang --version; /home/jameszhang23/CS254/vortex-tools/llvm-vortex/bin/llvm-config --version; /home/jameszhang23/CS254/vortex-tools/riscv32-gnu-toolchain/bin/riscv32-unknown-elf-gcc --version"
+      ],
+      "cwd": "/scratch/jameszhang23/Triton_2_Vortex_Compiler/p0-643899",
+      "log": "/home/jameszhang23/CS254/Triton_2_Vortex_Compiler/experiments/runs/P0/p0_20261112T011332485045Z_643923/versions.log",
+      "returncode": 0,
+      "status": "PASS",
+      "wall_time_seconds": 0.1755089540965855
+    },
+    {
+      "name": "third_party",
+      "command": [
+        "make",
+        "-C",
+        "/scratch/jameszhang23/Triton_2_Vortex_Compiler/p0-643899/vortex/third_party"
+      ],
+      "cwd": "/scratch/jameszhang23/Triton_2_Vortex_Compiler/p0-643899",
+      "log": "/home/jameszhang23/CS254/Triton_2_Vortex_Compiler/experiments/runs/P0/p0_20261112T011332485045Z_643923/third_party.log",
+      "returncode": 0,
+      "status": "PASS",
+      "wall_time_seconds": 3.0310193710029125
+    },
+    {
+      "name": "ordinary_configure",
+      "command": [
+        "/scratch/jameszhang23/Triton_2_Vortex_Compiler/p0-643899/vortex/configure",
+        "--xlen=32",
+        "--tooldir=/home/jameszhang23/CS254/vortex-tools"
+      ],
+      "cwd": "/scratch/jameszhang23/Triton_2_Vortex_Compiler/p0-643899/build32_ordinary",
+      "log": "/home/jameszhang23/CS254/Triton_2_Vortex_Compiler/experiments/runs/P0/p0_20261112T011332485045Z_643923/ordinary_configure.log",
+      "returncode": 0,
+      "status": "PASS",
+      "wall_time_seconds": 3.0197799536399543
+    },
+    {
+      "name": "ordinary_kernel_lib",
+      "command": [
+        "make",
+        "-C",
+        "sw/kernel",
+        "CONFIGS="
+      ],
+      "cwd": "/scratch/jameszhang23/Triton_2_Vortex_Compiler/p0-643899/build32_ordinary",
+      "log": "/home/jameszhang23/CS254/Triton_2_Vortex_Compiler/experiments/runs/P0/p0_20261112T011332485045Z_643923/ordinary_kernel_lib.log",
+      "returncode": 0,
+      "status": "PASS",
+      "wall_time_seconds": 0.5259636370465159
+    },
+    {
+      "name": "ordinary_stub",
+      "command": [
+        "make",
+        "-C",
+        "sw/runtime/stub"
+      ],
+      "cwd": "/scratch/jameszhang23/Triton_2_Vortex_Compiler/p0-643899/build32_ordinary",
+      "log": "/home/jameszhang23/CS254/Triton_2_Vortex_Compiler/experiments/runs/P0/p0_20261112T011332485045Z_643923/ordinary_stub.log",
+      "returncode": 0,
+      "status": "PASS",
+      "wall_time_seconds": 11.4951551258564
+    },
+    {
+      "name": "ordinary_app",
+      "command": [
+        "make",
+        "-C",
+        "tests/regression/sgemm",
+        "CONFIGS="
+      ],
+      "cwd": "/scratch/jameszhang23/Triton_2_Vortex_Compiler/p0-643899/build32_ordinary",
+      "log": "/home/jameszhang23/CS254/Triton_2_Vortex_Compiler/experiments/runs/P0/p0_20261112T011332485045Z_643923/ordinary_app.log",
+      "returncode": 0,
+      "status": "PASS",
+      "wall_time_seconds": 1.277945437002927
+    },
+    {
+      "name": "ordinary_smoke",
+      "command": [
+        "env",
+        "CONFIGS=",
+        "./ci/blackbox.sh",
+        "--driver=simx",
+        "--app=sgemm",
+        "--args=-n64"
+      ],
+      "cwd": "/scratch/jameszhang23/Triton_2_Vortex_Compiler/p0-643899/build32_ordinary",
+      "log": "/home/jameszhang23/CS254/Triton_2_Vortex_Compiler/experiments/runs/P0/p0_20261112T011332485045Z_643923/ordinary_smoke.log",
+      "returncode": 2,
+      "status": "FAIL",
+      "wall_time_seconds": 9.303307452239096
+    }
+  ]
+}
