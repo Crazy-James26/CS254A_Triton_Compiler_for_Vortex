@@ -262,3 +262,63 @@ P2 final provenance rerun 644140: all seven PASS in 6.491s. Device cycles are
 1614 (copy), 2795 (add), 1702 (in-place affine), 1441 (empty mask), 7238 (3D
 grid), 191444 (masked small SIMT GEMM), 2099 (integer wrap). GEMM max abs error
 is 8.20e-8; other outputs match exactly. Input/version/config hashes are stored.
+
+## IR-010 — Loops, WGMMA and counter interpretation
+
+Objective: map actual tl.dot to tensor instructions and support multi-K-tile GEMM.
+
+Implementation: read the pinned loop TTIR and native fragment load/store layout;
+add scf.for carries/yields and a tensor-dot path with four-warp CTAs, row-major A,
+block-major B and n-major FP32 accumulators. Emit WGMMA via the existing device
+intrinsic, decode ELF instructions, and read TCU CSR deltas alongside cycles.
+Retired old compiler work is checksum-archived before scratch removal; 7 jobs /
+4617050 bytes were cleaned without removing the live environment/native builds.
+
+Validation: 644480 stopped on an unnecessary lane declaration for constant C;
+corrected emission without suppressing warnings. 644540 passed ordinary tests,
+single-tile WGMMA and SIMT loop checks, plus numerical masked-loop WGMMA, but its
+count assertion expected 64 macro instructions while the CSR returned 1024 uops.
+Reading Core::commit and the pinned geometry establishes 2×4×2=16 uops per warp
+WGMMA. Adjust the analytical model/name, retaining the failed hypothesis and raw
+count; this does not alter a golden baseline or widen a tolerance.
+
+Next action: confirm the revised counter check and 64³ kernel, then freeze the
+implementation for the six-size T1 sweep and document traffic/performance limits.
+
+## IR-011 — Verified tensor execution and common runner integration
+
+Objective: freeze a correct T1 implementation for all requested GEMM sizes.
+
+Validation: job 644625 passed ten tests in 15.379s. ELF encodings identify FP16
+input/FP32 output WGMMA; the masked-loop counter matches 1024 retired TCU uops.
+The 64³ case reports 640643 cycles, 599104 retired traces, 16384 TCU uops and
+2432 shared bytes/CTA. On the matched 19×31×11 test, T0 took 381653 cycles and
+T1 47202. The counter model is m_steps×n_steps×k_steps=2×4×2 uops per warp MMA.
+
+Changes: integrate compiler workers into the existing fixed-input runner, rather
+than a separate benchmark definition. Each worker archives compiler stages,
+verifies binary/dynamic tensor use, and returns actual Vortex output to the same
+CPU comparison. Kernel cycles, compiler API time, runtime wall time and complete
+process wall time remain separate. The parent enforces case timeout and kills
+the entire worker group; partial compile artifacts/results survive timeouts.
+
+Analysis: the initial T1 uses local-memory carry/yield copies and per-dot staging.
+It is correct but has substantial non-tensor overhead. Final comparisons must
+use matched input hashes/configuration/precision; no comparison to a different
+seed/precision is promoted as a performance claim.
+
+Next action: sweep 64/128/256 with sufficient deadlines, 512/1024/2048 with
+explicit bounded statuses, plus both rectangular probes. Keep backend source
+fixed during this sweep; P4 starts after the P3 gate.
+
+## IR-012 — P3 gate passed
+
+Job 644674 completed all six main GEMM sizes plus two rectangles. 64/128/256
+passed with 640643 / 4923463 / 38548415 cycles and max abs errors 3.50e-7 /
+8.12e-7 / 1.85e-6. Both aligned and masked rectangles passed. The three large
+cases are explicit 60s TIMEOUT records. Compiler stages, FP16/FP32 WGMMA encodings
+and expected expanded TCU counts are preserved; gemm_t1.csv lists every case.
+
+P3 COMPLETE, P4 IN_PROGRESS. Next: recognize only proven rectangular affine loads,
+program physical-address DXA descriptors, use transaction barriers, and compare
+against the unchanged T1 with identical seeds, precision and hardware.

@@ -26,18 +26,23 @@ from kernels.gemm import gemm_one_k_tile
 from baselines.cpu.reference import gemm_reference
 from baselines.cpu.correctness import compare
 from record_p0 import append
+from backend.vortex.binary import wgmma_instructions
 
 
 class EndToEnd(unittest.TestCase):
-    def compile_and_run(self, function, signature, constants, grid, args, expected, output, seed=None):
-        run_id = f'p2_{function.__name__}_{uuid.uuid4().hex}'
-        logs = PROJECT/'experiments/runs/P2'/run_id
+    phase = 'P2'
+    implementation = 'triton_t0'
+    options = {}
+
+    def compile_and_run(self, function, signature, constants, grid, args, expected, output, seed=None, expected_tcu=None):
+        run_id = f'{self.phase.lower()}_{function.__name__}_{uuid.uuid4().hex}'
+        logs = PROJECT/'experiments/runs'/self.phase/run_id
         logs.mkdir()
         lock = json.loads((PROJECT/'environment.lock').read_text())
         hardware = json.loads((PROJECT/'experiments/configs/vortex.json').read_text())
         revision = subprocess.check_output(['git', '-C', str(PROJECT), 'rev-parse', 'HEAD'], text=True).strip()
-        record = dict(run_id=run_id, phase='P2', workload=function.__name__,
-                      implementation='triton_t0', status='NOT_RUN', grid=grid,
+        record = dict(run_id=run_id, phase=self.phase, workload=function.__name__,
+                      implementation=self.implementation, options=self.options, status='NOT_RUN', grid=grid,
                       signature=signature, constants=constants, seed=seed,
                       simulator='simx_timed', vortex_commit=lock['vortex']['commit'],
                       triton_commit=lock['triton']['commit'], backend_commit=revision,
@@ -51,7 +56,7 @@ class EndToEnd(unittest.TestCase):
         try:
             start = time.monotonic()
             compiled = triton.compile(ASTSource(function, signature, constexprs=constants),
-                                      target=GPUTarget('vortex', 'rv32', 4))
+                                      target=GPUTarget('vortex', 'rv32', 4), options=self.options)
             record['performance']['compile_time_ms'] = (time.monotonic()-start)*1000
             for extension, data in compiled.asm.items():
                 path = logs/f'{function.__name__}.{extension}'
@@ -70,6 +75,19 @@ class EndToEnd(unittest.TestCase):
             record['status'] = 'PASS' if metrics['passed'] else 'FAIL'
             self.assertTrue(metrics['passed'], metrics)
             self.assertGreater(record['performance']['device_cycles'], 0)
+            if compiled.metadata.wgmma_call_sites:
+                words = wgmma_instructions((logs/'kernel.elf').read_bytes())
+                record['wgmma_encoding'] = words
+                self.assertGreater(len(words), 0)
+                self.assertTrue(all(w['input_format'] == 2 and w['output_format'] == 0 for w in words))
+                self.assertGreater(record['performance']['tcu_retired_uops'], 0)
+            else:
+                self.assertEqual(record['performance']['tcu_retired_uops'], 0)
+            if expected_tcu is not None:
+                record['expected_wgmma_warp_instructions'] = expected_tcu
+                expected_uops = expected_tcu*compiled.metadata.wgmma_uops_per_warp_instruction
+                record['expected_tcu_retired_uops'] = expected_uops
+                self.assertEqual(record['performance']['tcu_retired_uops'], expected_uops)
         except Exception:
             record['status'] = 'FAIL'
             (logs/'error.log').write_text(traceback.format_exc())
@@ -78,6 +96,7 @@ class EndToEnd(unittest.TestCase):
         finally:
             (logs/'result.json').write_text(json.dumps(record, indent=2, default=str)+'\n')
             append([record])
+        return record
 
     def test_01_copy_and_tail(self):
         x = np.arange(54, dtype=np.float32)

@@ -71,13 +71,19 @@ def split_top(text, delimiter=','):
 
 
 class Lowerer:
-    def __init__(self, text, num_warps=4):
+    def __init__(self, text, num_warps=4, enable_wgmma=False):
         self.text = text
         self.num_warps = num_warps
         self.values = {}
         self.lines = []
         self.local_bytes = 0
         self.metadata = {}
+        self.enable_wgmma = enable_wgmma
+        self.tensor_call_sites = 0
+
+    @staticmethod
+    def symbol(name):
+        return 'v_'+name.lstrip('%').replace('#', '_').replace(':', '_')
 
     def emit(self, line):
         self.lines.append('  '+line)
@@ -98,13 +104,13 @@ class Lowerer:
         self.local_bytes += math.prod(ty.shape)*ty.size
         if self.local_bytes > 16384:
             raise NotImplementedError(f'tile needs {self.local_bytes} bytes of local memory')
-        symbol = 'v_'+name.lstrip('%')
+        symbol = self.symbol(name)
         self.emit(f'auto {symbol} = reinterpret_cast<{ty.ctype}*>(smem+{offset});')
         return Value(ty, lambda indices: f'{symbol}[{self.flat_index(indices, ty.shape)}]', typed=True)
 
     def materialize(self, name, ty, expression):
         if not ty.shape:
-            symbol = 'v_'+name.lstrip('%')
+            symbol = self.symbol(name)
             self.emit(f'{ty.ctype} {symbol} = {expression(())};')
             return Value(ty, lambda indices: symbol, typed=True)
         value = self.allocate(name, ty)
@@ -136,7 +142,7 @@ class Lowerer:
         if text.startswith('%'):
             name, text = text.split(' = ', 1)
         opcode = text.split(' ', 1)[0]
-        operands = re.findall(r'%[A-Za-z0-9_]+', text)
+        operands = re.findall(r'%[A-Za-z0-9_]+(?:#\d+)?', text)
         args = [self.values[operand] for operand in operands]
         result = None
         if opcode == 'arith.constant':
@@ -213,21 +219,129 @@ class Lowerer:
             m, k = a.type.shape
             k2, n = b.type.shape
             if k != k2: raise ValueError('dot K dimensions disagree')
-            result = self.allocate(name, c.type)
-            self.emit(f'for (uint32_t i=tid; i<{m*n}; i+=nt) {{')
-            indices = (f'(i/{n})', f'(i%{n})')
-            self.emit(f'  float acc = {c.at(indices)};')
-            self.emit(f'  for (uint32_t k=0; k<{k2}; ++k)')
-            self.emit(f'    acc += float({a.at((indices[0], "k"))}) * float({b.at(("k", indices[1]))});')
-            self.emit(f'  {result.at(indices)} = acc;')
-            self.emit('}')
-            self.emit('__syncthreads();')
+            if self.enable_wgmma:
+                result = self.tensor_dot(name, a, b, c)
+            else:
+                result = self.allocate(name, c.type)
+                self.emit(f'for (uint32_t i=tid; i<{m*n}; i+=nt) {{')
+                indices = (f'(i/{n})', f'(i%{n})')
+                self.emit(f'  float acc = {c.at(indices)};')
+                self.emit(f'  for (uint32_t k=0; k<{k2}; ++k)')
+                self.emit(f'    acc += float({a.at((indices[0], "k"))}) * float({b.at(("k", indices[1]))});')
+                self.emit(f'  {result.at(indices)} = acc;')
+                self.emit('}')
+                self.emit('__syncthreads();')
         elif opcode == 'tt.return':
             self.emit('return;')
         else:
             raise NotImplementedError(f'unsupported TTIR operation: {text}')
         if result is not None:
             self.values[name] = result
+
+    def tensor_dot(self, name, a, b, c):
+        m, k = a.type.shape
+        _, n = b.type.shape
+        if (self.num_warps != 4 or m % 16 or n % 8 or k % 8
+                or a.type.element != 'f16' or b.type.element != 'f16' or c.type.element != 'f32'):
+            raise NotImplementedError('WGMMA requires four warps, FP16/FP32 and M%16=N%8=K%8=0')
+        if not a.typed: a = self.materialize(name+'_a', a.type, a.at)
+        if not b.typed: b = self.materialize(name+'_b', b.type, b.at)
+        result = self.allocate(name, c.type)
+        staging = self.allocate(name+'_bstage', Type('f16', (8, 8)))
+        self.tensor_call_sites += 1
+        self.emit('{')
+        self.emit('using Tcu = vortex::tensor::wgmma_context<4, vortex::tensor::fp16, vortex::tensor::fp32, false, 8>;')
+        row, col = '(mi+warp*4+lane/2+(r%2)*2)', '(ni+lane%2+(r/2)*2)'
+        initial = c.at((row, col))
+        self.emit('const uint32_t warp=tid/4;')
+        if 'lane' in initial: self.emit('const uint32_t lane=vx_thread_id();')
+        self.emit(f'auto bp = reinterpret_cast<uint16_t*>(&{staging.at(("0", "0"))});')
+        self.emit(f'for (uint32_t mi=0; mi<{m}; mi+=16) {{')
+        self.emit(f'for (uint32_t ni=0; ni<{n}; ni+=8) {{')
+        self.emit('Tcu::fragment_acc accumulator;')
+        self.emit('#pragma unroll')
+        self.emit('for (uint32_t r=0; r<8; ++r) {')
+        self.emit(f'  accumulator.data[r] = {initial};')
+        self.emit('}')
+        self.emit(f'for (uint32_t ki=0; ki<{k}; ki+=8) {{')
+        self.emit('for (uint32_t j=tid; j<64; j+=nt) {')
+        self.emit(f'  bp[Tcu::b_blockmajor_idx(j/8,j%8)] = *reinterpret_cast<const uint16_t*>(&{b.at(("(ki+j/8)", "(ni+j%8)"))});')
+        self.emit('}')
+        self.emit('__syncthreads();')
+        self.emit('Tcu::fragment_a fragment;')
+        self.emit(f'Tcu::load_matrix_sync(fragment, &{a.at(("(mi+warp*4)", "ki"))}, {k});')
+        self.emit('auto descriptor = vortex::tensor::vx_make_smem_desc(bp,0);')
+        self.emit('Tcu::wgmma_sync(accumulator,fragment,descriptor,accumulator);')
+        self.emit('__syncthreads();')
+        self.emit('}')
+        self.emit(f'Tcu::store_matrix_sync(&{result.at(("(mi+warp*4)", "ni"))},accumulator,{n});')
+        self.emit('}}')
+        self.emit('}')
+        self.emit('__syncthreads();')
+        return result
+
+    def copy_value(self, destination, source):
+        if destination.type.shape:
+            shape = destination.type.shape
+            indices = self.coordinates('i', shape)
+            self.emit(f'for (uint32_t i=tid; i<{math.prod(shape)}; i+=nt) {{')
+            self.emit(f'  {destination.at(indices)} = {source.at(indices)};')
+            self.emit('}')
+            self.emit('__syncthreads();')
+        else:
+            self.emit(f'{destination.at(())} = {source.at(())};')
+
+    def lower_for(self, header, body):
+        result_name, loop = header.split(' = scf.for ', 1)
+        match = re.match(r'(%\w+) = (%\w+) to (%\w+) step (%\w+)', loop)
+        if not match: raise NotImplementedError(header)
+        induction, lower, upper, step = match.groups()
+        step_value = self.values[step].expression(())
+        if not re.fullmatch(r'\d+', step_value) or int(step_value) <= 0:
+            raise NotImplementedError('loop step must be a positive constant')
+        iter_args = re.search(r'iter_args\((.*)\) ->', loop)
+        pairs = [part.split(' = ') for part in split_top(iter_args[1])] if iter_args else []
+        carried = []
+        for i, (argument, initial) in enumerate(pairs):
+            value = self.values[initial]
+            carried.append(self.materialize(result_name+f'_carry{i}', value.type, value.at))
+        outer = self.values.copy()
+        induction_symbol = self.symbol(result_name)+'_index'
+        self.values[induction] = Value(Type('i32'), lambda indices: induction_symbol, typed=True)
+        for (argument, _), value in zip(pairs, carried): self.values[argument] = value
+        self.emit(f'for (int32_t {induction_symbol}={outer[lower].at(())}; {induction_symbol}<{outer[upper].at(())}; {induction_symbol}+={step_value}) {{')
+        if not body[-1].startswith('scf.yield'):
+            raise ValueError('expected loop yield terminator')
+        self.lower_block(body[:-1])
+        yielded = re.findall(r'%[A-Za-z0-9_]+(?:#\d+)?', body[-1])
+        if len(yielded) != len(carried): raise ValueError('loop yield arity mismatch')
+        temporaries = []
+        for i, operand in enumerate(yielded):
+            value = self.values[operand]
+            temporaries.append(self.materialize(result_name+f'_yield{i}', value.type, value.at))
+        for destination, source in zip(carried, temporaries): self.copy_value(destination, source)
+        self.emit('}')
+        self.values = outer
+        if len(carried) == 1: self.values[result_name] = carried[0]
+        else:
+            base = result_name.split(':')[0]
+            for i, value in enumerate(carried): self.values[f'{base}#{i}'] = value
+
+    def lower_block(self, lines):
+        i = 0
+        while i < len(lines):
+            line = lines[i]
+            if ' = scf.for ' in line:
+                depth, end = 1, i+1
+                while depth:
+                    if end >= len(lines): raise ValueError('unterminated loop')
+                    depth += lines[end].count('{')-lines[end].count('}')
+                    end += 1
+                self.lower_for(line, lines[i+1:end-1])
+                i = end
+            else:
+                self.operation(line)
+                i += 1
 
     def lower(self):
         # The version-pinned printer emits single-line locations and operations.
@@ -253,20 +367,27 @@ class Lowerer:
             offset += size
         self.emit('const uint32_t tid = threadIdx.x, nt = blockDim.x;')
         self.emit('auto smem = reinterpret_cast<uint8_t*>(__local_mem());')
+        body_lines = []
+        depth = 1
         for line in text[match.end():].splitlines():
             line = line.strip()
-            if line == '}': break
-            if line: self.operation(line)
+            depth += line.count('{')-line.count('}')
+            if depth == 0: break
+            if line: body_lines.append(line)
+        self.lower_block(body_lines)
         if not self.lines[-1].strip().startswith('return'):
             raise ValueError('unterminated TTIR function')
         total = (offset+alignment-1)//alignment*alignment
         self.metadata = dict(name=function, abi=abi, args_size=total,
                              shared=(self.local_bytes+15)//16*16,
-                             block_threads=4*self.num_warps)
+                             block_threads=4*self.num_warps,
+                             wgmma_call_sites=self.tensor_call_sites,
+                             wgmma_uops_per_warp_instruction=2*4*2)
         helpers = '''#include <vx_spawn2.h>
 #include <stdint.h>
 #include <stddef.h>
 '''
+        if self.tensor_call_sites: helpers += '#include <vx_tensor.h>\n'
         body = '\n'.join(self.lines)
         if 'float_bits(' in body:
             helpers += 'static inline float float_bits(uint32_t x) { union { uint32_t u; float f; } v; v.u=x; return v.f; }\n'

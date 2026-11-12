@@ -1,0 +1,32 @@
+test_01_copy_and_tail (__main__.Wgmma) ... ok
+test_02_vector_add (__main__.Wgmma) ... ok
+test_03_inplace_affine (__main__.Wgmma) ... ok
+test_04_empty_mask (__main__.Wgmma) ... ok
+test_05_three_dimensional_grid (__main__.Wgmma) ... ok
+test_06_masked_gemm (__main__.Wgmma) ... ERROR
+
+======================================================================
+ERROR: test_06_masked_gemm (__main__.Wgmma)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/jameszhang23/CS254/Triton_2_Vortex_Compiler/tests/compiler/test_end_to_end.py", line 137, in test_06_masked_gemm
+    self.compile_and_run(gemm_one_k_tile, signature, dict(BM=16, BN=8, BK=16),
+  File "/home/jameszhang23/CS254/Triton_2_Vortex_Compiler/tests/compiler/test_end_to_end.py", line 58, in compile_and_run
+    compiled = triton.compile(ASTSource(function, signature, constexprs=constants),
+  File "/scratch/jameszhang23/Triton_2_Vortex_Compiler/frontend-643911/venv/lib/python3.10/site-packages/triton/compiler/compiler.py", line 284, in compile
+    next_module = compile_ir(module, metadata)
+  File "/scratch/jameszhang23/Triton_2_Vortex_Compiler/frontend-643911/venv/lib/python3.10/site-packages/triton/backends/vortex/compiler.py", line 140, in make_llir
+    cls.run_tool([str(tools/'llvm-vortex/bin/clang++'), *cls.flags(), '-std=c++17',
+  File "/scratch/jameszhang23/Triton_2_Vortex_Compiler/frontend-643911/venv/lib/python3.10/site-packages/triton/backends/vortex/compiler.py", line 128, in run_tool
+    raise RuntimeError(f'Vortex tool failed ({result.returncode}), artifacts: {directory}\n{result.stderr}')
+RuntimeError: Vortex tool failed (1), artifacts: /scratch/jameszhang23/Triton_2_Vortex_Compiler/p3-644480/compile/compile_8loce9fu
+/scratch/jameszhang23/Triton_2_Vortex_Compiler/p3-644480/compile/compile_8loce9fu/kernel.cpp:37:30: error: unused variable 'lane' [-Werror,-Wunused-variable]
+   37 |   const uint32_t warp=tid/4, lane=vx_thread_id();
+      |                              ^~~~
+1 error generated.
+
+
+----------------------------------------------------------------------
+Ran 6 tests in 4.573s
+
+FAILED (errors=1)

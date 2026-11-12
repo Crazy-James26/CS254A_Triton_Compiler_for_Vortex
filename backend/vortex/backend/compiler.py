@@ -30,6 +30,7 @@ class VortexOptions:
     allowed_dot_input_precisions: tuple = ('ieee',)
     default_dot_input_precision: str = 'ieee'
     max_num_imprecise_acc_default: int = 0
+    enable_wgmma: bool = False
 
     def hash(self):
         return hashlib.sha256(json.dumps(asdict(self), sort_keys=True).encode()).hexdigest()
@@ -83,7 +84,7 @@ class VortexBackend(BaseBackend):
 
     @staticmethod
     def make_cpp(module, metadata, options):
-        lowering = Lowerer(str(module), options.num_warps)
+        lowering = Lowerer(str(module), options.num_warps, options.enable_wgmma)
         source = lowering.lower()
         metadata.update(lowering.metadata)
         return source

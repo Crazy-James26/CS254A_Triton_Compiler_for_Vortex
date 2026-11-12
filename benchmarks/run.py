@@ -28,7 +28,7 @@ from benchmarks.records import load_records
 
 def source_hash():
     digest = hashlib.sha256()
-    for directory in ['baselines', 'benchmarks']:
+    for directory in ['baselines', 'benchmarks', 'backend', 'kernels']:
         for path in sorted((PROJECT/directory).rglob('*')):
             if path.is_file() and (path.suffix in {'.py', '.cpp', '.h', '.json'} or path.name == 'Makefile'):
                 digest.update(str(path.relative_to(PROJECT)).encode())
@@ -63,7 +63,8 @@ def main():
     parser.add_argument('--warmup', type=int, default=0)
     parser.add_argument('--resume', action='store_true')
     parser.add_argument('--implementation', default='auto',
-                        choices=['auto', 'native_unfused', 'native_unfused_tcu', 'native_wgmma_dxa'])
+                        choices=['auto', 'native_unfused', 'native_unfused_tcu', 'native_wgmma_dxa', 'triton_t0', 'triton_t1'])
+    parser.add_argument('--phase', default='P1')
     args = parser.parse_args()
     node = socket.gethostname().split('.')[0]
     if node not in {f'c0{i}' for i in range(6)}:
@@ -98,13 +99,13 @@ def main():
         if implementation == 'auto':
             implementation = 'native_wgmma_dxa' if case['workload'] == 'gemm' else 'native_unfused'
         for repeat in range(-args.warmup, args.repeats):
-            key = json.dumps([case['id'], implementation, args.pattern, args.seed, repeat, hardware_hash, digest])
+            key = json.dumps([args.phase, case['id'], implementation, args.pattern, args.seed, repeat, hardware_hash, digest])
             if args.resume and any(r.get('resume_key') == key and r['status'] in {'PASS', 'UNSUPPORTED'}
                                    for r in previous):
                 continue
             stamp = dt.datetime.now(dt.timezone.utc).strftime('%Y%m%dT%H%M%S%fZ')
             run_id = f'{case["id"]}_{stamp}_{uuid.uuid4().hex[:8]}'
-            logs = PROJECT/'experiments/runs/P1'/run_id
+            logs = PROJECT/'experiments/runs'/args.phase/run_id
             logs.mkdir(parents=True)
             work = scratch/run_id
             work.mkdir()
@@ -116,7 +117,7 @@ def main():
             if artifact:
                 binary_dir = Path(artifact['directory'])
                 executable = binary_dir/artifact['executable']
-            record = {'run_id': run_id, 'phase': 'P1', 'case_id': case['id'],
+            record = {'run_id': run_id, 'phase': args.phase, 'case_id': case['id'],
                 'workload': workload, 'shape': shape, 'dtype': 'fp16_accfp32',
                 'implementation': implementation,
                 'layout': 'row_major' if workload == 'gemm' else 'BHSD',
@@ -133,14 +134,16 @@ def main():
                 'performance': {'device_cycles': None, 'retired_instructions': None,
                                 'tcu_utilization': None, 'dxa_utilization': None,
                                 'compile_time_ms': None, 'simulator_wall_time_ms': None},
-                'artifacts': {'log': str(logs/'run.log'), 'binary': str(binary_dir/'kernel.vxbin')}}
+                'artifacts': {'log': str(logs/'run.log'), 'binary': None if implementation.startswith('triton') else str(binary_dir/'kernel.vxbin')}}
             if artifact:
                 record['native_build'] = artifact
             try:
-                if ((workload == 'gemm' and implementation != 'native_wgmma_dxa')
+                if ((workload == 'gemm' and implementation not in {'native_wgmma_dxa', 'triton_t0', 'triton_t1'})
                         or (workload == 'attention' and implementation == 'native_wgmma_dxa')):
                     record.update(status='UNSUPPORTED', reason='implementation does not implement this workload')
-                elif workload == 'gemm' and (shape['M'] % 64 or shape['N'] % 8 or shape['K'] % 8):
+                elif workload == 'attention' and implementation.startswith('triton'):
+                    record.update(status='UNSUPPORTED', reason='attention compiler work belongs to P5')
+                elif workload == 'gemm' and implementation == 'native_wgmma_dxa' and (shape['M'] % 64 or shape['N'] % 8 or shape['K'] % 8):
                     record.update(status='UNSUPPORTED', reason='upstream multicast requires M%64=N%8=K%8=0')
                 else:
                     inputs = make_inputs(workload, shape, args.seed, args.pattern)
@@ -151,16 +154,29 @@ def main():
                                  else attention_reference(inputs['q'], inputs['k'], inputs['v']))
                     record['reference_wall_time_ms'] = (time.monotonic()-reference_start)*1000
                     dims = [shape[k] for k in (['M', 'N', 'K'] if workload == 'gemm' else ['B', 'H', 'S', 'D'])]
-                    command = [str(executable), str(binary_dir/'kernel.vxbin'),
-                               str(work), str(work/'output.bin'), *map(str, dims)]
+                    if implementation.startswith('triton'):
+                        (work/'case.json').write_text(json.dumps(case))
+                        command = [sys.executable, str(PROJECT/'benchmarks/triton_worker.py'),
+                                   '--case-json', str(work/'case.json'), '--work', str(work),
+                                   '--logs', str(logs), '--implementation', implementation]
+                    else:
+                        command = [str(executable), str(binary_dir/'kernel.vxbin'),
+                                   str(work), str(work/'output.bin'), *map(str, dims)]
                     record['command'], record['cwd'] = command, str(work)
-                    record['binary_sha256'] = {path.name: hashlib.sha256(path.read_bytes()).hexdigest()
-                                               for path in [executable, binary_dir/'kernel.vxbin']}
+                    if not implementation.startswith('triton'):
+                        record['binary_sha256'] = {path.name: hashlib.sha256(path.read_bytes()).hexdigest()
+                                                   for path in [executable, binary_dir/'kernel.vxbin']}
                     state, code, wall = run_process(command, work, logs/'run.log', args.timeout)
                     record['returncode'] = code
-                    record['performance']['simulator_wall_time_ms'] = wall
+                    record['process_wall_time_ms'] = wall
+                    record['performance']['simulator_wall_time_ms'] = None if implementation.startswith('triton') else wall
+                    if (logs/'worker_metrics.json').exists():
+                        worker = json.loads((logs/'worker_metrics.json').read_text())
+                        record['compiler_metrics'] = worker
+                        record['performance']['compile_time_ms'] = worker['compile_time_ms']
+                        record['artifacts']['binary'] = str(logs/'gemm.vxbin')
                     if state != 'OK':
-                        record.update(status=state, reason='native process timed out' if state == 'TIMEOUT' else 'native process failed; see log')
+                        record.update(status=state, reason='benchmark process timed out' if state == 'TIMEOUT' else 'benchmark process failed; see log')
                     else:
                         actual = np.fromfile(work/'output.bin', dtype='<f4').reshape(reference.shape)
                         metrics = compare(actual, reference)
@@ -181,6 +197,7 @@ def main():
             # Inputs are deterministic; retain failure evidence, discard disposable I/O.
             for path in work.glob('*.bin'):
                 path.unlink()
+            if (work/'case.json').exists(): (work/'case.json').unlink()
             if not any(work.iterdir()):
                 work.rmdir()
 

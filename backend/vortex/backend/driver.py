@@ -90,13 +90,14 @@ class VortexDriver(DriverBase):
 
     def wait(self, event):
         try:
-            self.check(self.library.vx_event_wait_value(event, 1, 60_000_000_000))
+            timeout = int(os.environ.get('TRITON_VORTEX_EVENT_TIMEOUT_NS', '60000000000'))
+            self.check(self.library.vx_event_wait_value(event, 1, timeout))
         finally:
             self.library.vx_event_release(event)
 
-    def counter(self, device, address):
+    def counter(self, device, address, counter_class=0):
         result = U64()
-        self.check(self.library.vx_device_mpm_query(device, 0, address, 0, C.byref(result)))
+        self.check(self.library.vx_device_mpm_query(device, counter_class, address, 0, C.byref(result)))
         return result.value
 
     def launch(self, compiled, grid, arguments):
@@ -157,17 +158,20 @@ class VortexDriver(DriverBase):
             launch.lmem_size = metadata.shared
             before_cycles = self.counter(device, 0xB00)
             before_instructions = self.counter(device, 0xB02)
+            before_tcu = self.counter(device, 0xB17, 1)
             event = Handle()
             self.check(library.vx_enqueue_launch(queue, C.byref(launch), 0, None, C.byref(event)))
             self.wait(event)
             cycles = self.counter(device, 0xB00)-before_cycles
             instructions = self.counter(device, 0xB02)-before_instructions
+            tcu = self.counter(device, 0xB17, 1)-before_tcu
             for buffer, array in buffers:
                 event = Handle()
                 self.check(library.vx_enqueue_read(queue, array.ctypes.data, buffer, 0,
                                                   array.nbytes, 0, None, C.byref(event)))
                 self.wait(event)
             return dict(device_cycles=cycles, retired_instructions=instructions,
+                        tcu_retired_uops=tcu,
                         driver_wall_time_ms=(time.monotonic()-started)*1000)
         finally:
             for buffer, _ in buffers: library.vx_buffer_release(buffer)
