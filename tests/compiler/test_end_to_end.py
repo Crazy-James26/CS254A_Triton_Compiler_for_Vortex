@@ -38,7 +38,7 @@ class EndToEnd(unittest.TestCase):
                         seed=None, expected_tcu=None, expected_probes=None, validator=None):
         run_id = f'{self.phase.lower()}_{function.__name__}_{uuid.uuid4().hex}'
         logs = PROJECT/'experiments/runs'/self.phase/run_id
-        logs.mkdir()
+        logs.mkdir(parents=True)
         lock = json.loads((PROJECT/'environment.lock').read_text())
         hardware = json.loads((PROJECT/'experiments/configs/vortex.json').read_text())
         revision = subprocess.check_output(['git', '-C', str(PROJECT), 'rev-parse', 'HEAD'], text=True).strip()
@@ -82,7 +82,10 @@ class EndToEnd(unittest.TestCase):
                 record['wgmma_encoding'] = words
                 self.assertGreater(len(words), 0)
                 self.assertTrue(all(w['input_format'] == 2 and w['output_format'] == 0 for w in words))
-                self.assertGreater(record['performance']['tcu_retired_uops'], 0)
+                if expected_probes is not None and expected_probes.get('tcu_retired_uops') == 0:
+                    self.assertEqual(record['performance']['tcu_retired_uops'], 0)
+                else:
+                    self.assertGreater(record['performance']['tcu_retired_uops'], 0)
             else:
                 self.assertEqual(record['performance']['tcu_retired_uops'], 0)
             if expected_tcu is not None:
@@ -91,7 +94,10 @@ class EndToEnd(unittest.TestCase):
                 record['expected_tcu_retired_uops'] = expected_uops
                 self.assertEqual(record['performance']['tcu_retired_uops'], expected_uops)
             if compiled.metadata.dxa_descriptors:
-                self.assertGreater(record['performance']['dxa_transfers'], 0)
+                if expected_probes is not None and expected_probes.get('dxa_transfers') == 0:
+                    self.assertEqual(record['performance']['dxa_transfers'], 0)
+                else:
+                    self.assertGreater(record['performance']['dxa_transfers'], 0)
                 if expected_tcu is not None:
                     k_steps = constants['BK']//8
                     expected_transfers = expected_tcu//(4*k_steps)*len(compiled.metadata.dxa_descriptors)

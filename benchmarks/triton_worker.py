@@ -27,7 +27,7 @@ def main():
     parser.add_argument('--case-json', type=Path, required=True)
     parser.add_argument('--work', type=Path, required=True)
     parser.add_argument('--logs', type=Path, required=True)
-    parser.add_argument('--implementation', choices=['triton_t0', 'triton_t1', 'triton_t2'], required=True)
+    parser.add_argument('--implementation', choices=['triton_t0', 'triton_t1', 'triton_t2', 'triton_t3'], required=True)
     parser.add_argument('--attention-config', choices=['split32', 'full', 'full_fast'], default='full_fast')
     parser.add_argument('--gemm-bk', type=int, default=16)
     parser.add_argument('--reuse-local-buffers', action='store_true')
@@ -66,8 +66,11 @@ def main():
         expected_tcu = 64*(dimension//8+output_width//8)*batch*heads*output_tiles*key_tiles
         expected_dxa = batch*heads*output_tiles*(query_tiles+key_tiles)
     options = dict(enable_wgmma=args.implementation != 'triton_t0',
-                   enable_dxa=args.implementation == 'triton_t2',
-                   reuse_local_buffers=args.reuse_local_buffers, pack_dot_b=args.pack_dot_b)
+                   enable_dxa=args.implementation in {'triton_t2', 'triton_t3'},
+                   num_stages=2 if args.implementation == 'triton_t3' else 1,
+                   reuse_local_buffers=args.reuse_local_buffers or args.implementation == 'triton_t3', pack_dot_b=args.pack_dot_b)
+    if args.implementation == 'triton_t3' and workload == 'attention':
+        raise NotImplementedError('attention staging is evaluated separately in R4')
     if workload == 'attention':
         options.update(reuse_local_buffers=args.attention_config != 'split32',
                        enable_fast_math=args.attention_config == 'full_fast')
@@ -90,6 +93,9 @@ def main():
     metadata = compiled.metadata._asdict()
     metadata['target'] = vars(metadata['target'])
     (args.logs/'compiled_metadata.json').write_text(json.dumps(metadata, indent=2)+'\n')
+    if args.implementation == 'triton_t3' and not compiled.metadata.pipelined_loops:
+        raise RuntimeError('T3 requested but compiler produced no staged loop')
+    metrics['pipelined_loops'] = compiled.metadata.pipelined_loops
     if options['enable_wgmma']:
         encoded = wgmma_instructions((args.logs/'kernel.elf').read_bytes())
         if not encoded: raise RuntimeError('T1 binary has no WGMMA instructions')

@@ -440,3 +440,21 @@ cycle reduction is 21.8–22.4% at 64/128/256, with 2432→1280 local bytes. R2 
 focuses on DXA depth, jointly with reuse, and full 1024 execution. See
 reports/optimization/R1.md and doc/optimization_goals.md. User confirmed at least
 five rounds; 2048 GEMM is no longer required, historical evidence is preserved.
+
+## OPT-R2 — T2 depth and full 1024 execution
+
+Job 646565 passed fifteen T2 tuning cases, two T1 controls, and full GEMM1024.
+BK64 selected using 256³ only; 1024 passes at 232457396 cycles, 1080.123s host,
+max abs 9.6763e-6. The 90s deadline was inadequate. Native/T1 1024 controls
+continue separately as 1-core jobs; c00 native had a missing node-local binary
+and was retried on c04. R3 now targets true compiler-generated double buffering.
+
+## OPT-R3 — Compiler-generated two-stage DXA
+
+Seven isolated device checks and nine GEMM comparisons passed (646675/646687,
+646688–646690). Includes empty/negative bounds, bounded and odd/even loops,
+and masked tails. First four jobs failed at missing log directory creation;
+fixed parents=True and reran. T3 uses two reserved banks per affine load,
+prologue, guarded prefetch, transaction barrier and reader-completion barrier.
+Nested loops/global stores are rejected. T3 is slower than matched T2 at tested
+depths; R4 targets excess readonly synchronization and attention layout.

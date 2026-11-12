@@ -63,7 +63,7 @@ def main():
     parser.add_argument('--warmup', type=int, default=0)
     parser.add_argument('--resume', action='store_true')
     parser.add_argument('--implementation', default='auto',
-                        choices=['auto', 'native_unfused', 'native_unfused_tcu', 'native_wgmma_dxa', 'triton_t0', 'triton_t1', 'triton_t2'])
+                        choices=['auto', 'native_unfused', 'native_unfused_tcu', 'native_wgmma_dxa', 'triton_t0', 'triton_t1', 'triton_t2', 'triton_t3'])
     parser.add_argument('--phase', default='P1')
     parser.add_argument('--simulation-mode', choices=['timed', 'functional'], default='timed')
     parser.add_argument('--attention-config', choices=['split32', 'full', 'full_fast'], default='full_fast')
@@ -149,7 +149,7 @@ def main():
             if artifact:
                 record['native_build'] = artifact
             try:
-                if ((workload == 'gemm' and implementation not in {'native_wgmma_dxa', 'triton_t0', 'triton_t1', 'triton_t2'})
+                if ((workload == 'gemm' and implementation not in {'native_wgmma_dxa', 'triton_t0', 'triton_t1', 'triton_t2', 'triton_t3'})
                         or (workload == 'attention' and implementation == 'native_wgmma_dxa')):
                     record.update(status='UNSUPPORTED', reason='implementation does not implement this workload')
                 elif workload == 'gemm' and implementation == 'native_wgmma_dxa' and (shape['M'] % 64 or shape['N'] % 8 or shape['K'] % 8):

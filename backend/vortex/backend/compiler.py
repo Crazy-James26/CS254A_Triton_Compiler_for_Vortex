@@ -65,6 +65,12 @@ class VortexBackend(BaseBackend):
             raise ValueError('unsupported CTA configuration')
         if result.enable_dxa and not result.enable_wgmma:
             raise ValueError('DXA currently requires the tensor path')
+        if result.num_stages not in {1, 2}:
+            raise ValueError('only serial and two-stage DXA schedules are supported')
+        if result.num_stages == 2 and not (result.enable_dxa and result.reuse_local_buffers):
+            raise ValueError('two-stage scheduling requires DXA and local buffer reuse')
+        if result.pack_dot_b and not result.enable_wgmma:
+            raise ValueError('B packing requires the tensor path')
         return result
 
     def pack_metadata(self, metadata):
@@ -93,7 +99,7 @@ class VortexBackend(BaseBackend):
     def make_cpp(module, metadata, options):
         lowering = Lowerer(str(module), options.num_warps, options.enable_wgmma,
                            options.enable_dxa, options.reuse_local_buffers, options.enable_fast_math,
-                           options.pack_dot_b)
+                           options.pack_dot_b, options.num_stages)
         source = lowering.lower()
         metadata.update(lowering.metadata)
         return source

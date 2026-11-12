@@ -86,7 +86,8 @@ def split_top(text, delimiter=','):
 
 class Lowerer:
     def __init__(self, text, num_warps=4, enable_wgmma=False, enable_dxa=False,
-                 reuse_local_buffers=False, enable_fast_math=False, pack_dot_b=False):
+                 reuse_local_buffers=False, enable_fast_math=False, pack_dot_b=False,
+                 num_stages=1):
         self.text = text
         self.num_warps = num_warps
         self.values = {}
@@ -106,6 +107,9 @@ class Lowerer:
         self.loop_depth = 0
         self.enable_fast_math = enable_fast_math
         self.pack_dot_b = pack_dot_b
+        self.num_stages = num_stages
+        self.pipeline = None
+        self.pipelined_loops = []
 
     @staticmethod
     def symbol(name):
@@ -394,6 +398,21 @@ class Lowerer:
                           row_coordinate=row_cpp, column_coordinate=column_cpp)
         self.dxa_descriptors.append(descriptor)
         decision.update(eligible=True, slot=slot, layout=descriptor['layout'])
+        if self.pipeline is not None:
+            # A pending next-iteration DMA must never share storage with current
+            # intermediates, even when the current dot was its final SSA use.
+            backing = self.allocate(name, Type(ty.element, (2, *ty.shape)))
+            backing.buffer.carry = True
+            symbol = self.symbol(name)
+            context = self.pipeline
+            bank = f'((({context["index"]}-{context["lower"]})/{context["step"]})&1)'
+            value = Value(ty, lambda indices: f'{symbol}[{bank}*{math.prod(ty.shape)}+{self.flat_index(indices,ty.shape)}]',
+                          typed=True, buffer=backing.buffer)
+            context['loads'].append(dict(slot=slot, offset=backing.buffer.offset,
+                                         elements=math.prod(ty.shape), row=row_cpp,
+                                         column=column_cpp, buffer=backing.buffer))
+            value.layout = descriptor['layout']
+            return value
         value = self.allocate(name, ty)
         value.layout = descriptor['layout']
         self.emit('{')
@@ -470,6 +489,9 @@ class Lowerer:
             self.emit(f'{destination.at(())} = {source.at(())};')
 
     def lower_for(self, header, body):
+        if self.num_stages == 2 and (any('scf.for ' in line for line in body)
+                                    or any(line.startswith('tt.store ') for line in body)):
+            raise NotImplementedError('staged loops cannot contain nested loops or global stores')
         result_name, loop = header.split(' = scf.for ', 1)
         match = re.match(r'(%\w+) = (%\w+) to (%\w+) step (%\w+)', loop)
         if not match: raise NotImplementedError(header)
@@ -496,6 +518,11 @@ class Lowerer:
             if value.buffer is not None:
                 value.buffer.carry = True
                 if len(self.uses.get(argument, [])) == 1: value.pointwise = value.buffer
+        start = len(self.lines)
+        previous_pipeline = self.pipeline
+        if self.num_stages == 2:
+            self.pipeline = dict(index=induction_symbol, lower=outer[lower].at(()),
+                                 upper=outer[upper].at(()), step=step_value, loads=[])
         self.emit(f'for (int32_t {induction_symbol}={outer[lower].at(())}; {induction_symbol}<{outer[upper].at(())}; {induction_symbol}+={step_value}) {{')
         if not body[-1].startswith('scf.yield'):
             raise ValueError('expected loop yield terminator')
@@ -514,12 +541,46 @@ class Lowerer:
             if destination.buffer is None or destination.buffer is not source.buffer:
                 self.copy_value(destination, source)
         self.loop_depth -= 1
+        if self.pipeline is not None and self.pipeline['loads']:
+            self.emit('__syncthreads();')
         self.emit('}')
+        if self.pipeline is not None and self.pipeline['loads']:
+            context = self.pipeline
+            prologue, prefetch = self.pipeline_schedule(context)
+            self.lines[start+1:start+1] = ['  '+line for line in prefetch]
+            self.lines[start:start] = ['  '+line for line in prologue]
+            self.pipelined_loops.append(dict(stages=2, slots=[load['slot'] for load in context['loads']],
+                                             loop=induction_symbol))
+            for load in context['loads']:
+                load['buffer'].carry, load['buffer'].free = False, True
+        self.pipeline = previous_pipeline
         self.values = outer
         if len(carried) == 1: self.values[result_name] = carried[0]
         else:
             base = result_name.split(':')[0]
             for i, value in enumerate(carried): self.values[f'{base}#{i}'] = value
+
+    @staticmethod
+    def pipeline_schedule(context):
+        index, lower, upper, step = (context[key] for key in ['index', 'lower', 'upper', 'step'])
+        barrier = 'ready_'+index
+
+        def issue(iteration, bank):
+            lines = ['if (get_sub_group_id()==0) {',
+                     f'  {barrier}.expect_tx({len(context["loads"])});']
+            for load in context['loads']:
+                row = load['row'].replace(index, f'({iteration})')
+                column = load['column'].replace(index, f'({iteration})')
+                destination = f'reinterpret_cast<_Float16*>(smem+{load["offset"]})+({bank})*{load["elements"]}'
+                lines.append(f'  vx_dxa_issue_2d_wg({load["slot"]},{barrier}.id(),{destination},{column},{row});')
+            return lines+['}']
+
+        prologue = [f'vortex::barrier {barrier}(1);', f'if ({lower}<{upper}) {{']
+        prologue += issue(lower, '0')+['}']
+        prefetch = [f'{barrier}.arrive_and_wait();', f'if (int64_t({index})+{step}<{upper}) {{']
+        bank = f'((({index}-{lower})/{step}+1)&1)'
+        prefetch += issue(f'{index}+{step}', bank)+['}']
+        return prologue, prefetch
 
     def lower_block(self, lines):
         i = 0
@@ -638,6 +699,7 @@ class Lowerer:
                              block_threads=4*self.num_warps,
                              wgmma_call_sites=self.tensor_call_sites,
                              wgmma_uops_per_warp_instruction=2*4*2,
+                             pipelined_loops=self.pipelined_loops,
                              dxa_descriptors=self.dxa_descriptors, dxa_decisions=self.dxa_decisions)
         helpers = '''#include <vx_spawn2.h>
 #include <stdint.h>
