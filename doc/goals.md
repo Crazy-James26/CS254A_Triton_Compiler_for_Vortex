@@ -12,7 +12,7 @@ NOT_STARTED, IN_PROGRESS, COMPLETE. COMPLETE requires linked acceptance evidence
 | P3 | Lower tl.dot to WGMMA with correct operand/accumulator layouts. | GEMM 64/128/256 pass; all six main sizes and boundary cases receive explicit status; binary/counters prove WGMMA execution; preserve layout analysis and gemm_t1.csv. | COMPLETE |
 | P4 | Add eligible DXA staging and correct synchronization. | Multiple shapes pass without deadlock or premature buffer reuse; descriptors/barriers documented; T1/T2 cycles compared under identical settings; record a synchronization/debugging failure and its repair if encountered. T3 pipelining is an enhancement. | COMPLETE |
 | P5 | Support causal multihead attention, progressing to tiled fused/streaming execution. | All 10 cases (B=1,H=8,S=64–1024,D=64/128) run automatically with explicit status; supported cases pass numerical checks; target all 10 passing; record algorithm/layout/precision and t0/t2 results. | COMPLETE |
-| P6 | Complete reproducible correctness, performance, ablations and course report. | All 16 main shapes have results/reasons; raw JSONL regenerates summaries/figures; compare matched precision/configuration using timed device cycles; separate host/compile time; conclusions cite experiments and counter availability. | IN_PROGRESS |
+| P6 | Complete reproducible correctness, performance, ablations and course report. | All 16 main shapes have results/reasons; raw JSONL regenerates summaries/figures; compare matched precision/configuration using timed device cycles; separate host/compile time; conclusions cite experiments and counter availability. | COMPLETE |
 
 ## Execution order
 
@@ -28,8 +28,8 @@ each phase's separate objective and gate without creating competing active goals
   643917; raw logs, ELF, config and JSONL retained in experiments/.
 - P1 gate passed: GEMM and scalar/tensor attention agree with CPU; four input
   patterns and two random seeds tested; 10 reference/runner tests and a native
-  counter-contract check pass. Bounded large-shape sweep remains in progress
-  (643982), as permitted by the plan's P1 large-case rule; P6 must finish coverage.
+  counter-contract check pass. Bounded large-shape sweep 643982 finished with
+  explicit statuses, as permitted by the plan's P1 large-case rule.
 - P1 sweep finished: all 16 primary shapes have explicit statuses; unchanged
   upstream GEMM 64/128/256 passed. Large 45-second probes are TIMEOUT, not FAIL.
 - P2 gate passed: seven genuine Triton-to-Vortex tests in job 644085, including
@@ -42,4 +42,11 @@ each phase's separate objective and gate without creating competing active goals
   attention pairs. T2 passes S=64/128 at both D values; six larger cases timed
   out in bounded probes. The target of ten numerical passes is not yet met.
   See P5_attention.md and attention_t0.csv / attention_t2.csv.
-- P6: extend selected deadlines, repeat key measurements and generate the report.
+- P6 gate passed: 646169 regenerated eight figures in three formats and complete
+  tables; 646180 independently checked all 16 primary statuses, 14 matched
+  comparisons, tensor/DXA evidence, document links and byte-identical originals.
+  Primary T2 coverage is 10 PASS / 6 TIMEOUT: GEMM through 512, attention through
+  S=256 at both D values. Unverified larger shapes and failed RTL builds remain
+  explicit limits. Final report: ../reports/final_report.md.
+- Scratch cleanup 646157/646158/646159 archived retired node-local evidence and
+  removed unused intermediates; reusable environments and all raw logs remain.

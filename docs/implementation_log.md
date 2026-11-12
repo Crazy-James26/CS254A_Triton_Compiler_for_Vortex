@@ -393,3 +393,39 @@ T0 passes S=64/D=64 at 148339878 cycles. Native/T2 speedups are 1.899/1.261×
 at S=64 and 2.007/1.352× at S=128. Numerical verification of all ten remains an
 unmet target, stated explicitly. P5 COMPLETE under its specified status gate;
 P6 will extend selected deadlines and finish reproducible evaluation/reporting.
+
+## IR-018 — Repeated measurements and bounded scaling
+
+P6 verifies native/T2 GEMM through 512, repeats key 64-sized cases with identical
+cycles, and passes final compiler/attention/carry-observer regressions. BK8/16/32/64
+all pass with constant tensor work. BK64 plus local reuse takes 100803 cycles
+versus default T2 205457 and native 86043; keep the tuned ablation separate.
+T2 attention S=256 at both dimensions passes in 645882 after retaining three
+preempted attempts. Pending normal-QOS retries hit the user's memory quota;
+resubmit only our jobs on available low-QOS resources. No unrelated job changed.
+
+Eight figures and complete sixteen-case status tables regenerate from JSONL.
+Draft plotting 645957 succeeded and was visually inspected. Missing metrics
+remain null. Native extended attention and RTL are pending; build failures and
+transparent overrides are recorded in P6_evaluation.md. Lint warnings stay visible.
+Actual environment captures cover c00/c03/c04.
+
+## IR-019 — Final delivery verified
+
+The final snapshot has sixteen primary T2 statuses: ten PASS and six TIMEOUT.
+Native/T2 S=256/D=64 passes at 243929836/114850593 cycles (2.124×); native
+D=128 hits its 1800s deadline while T2 passes at 183747129 cycles. All missing
+measurements remain null. No numerical pass is claimed for the larger timeouts.
+
+RTL did not execute. Four generated LSU temporaries required a reviewed zero
+extension; 4100 independent bit selections validated that repair. The model then
+failed on additional generated FPU DPI array-bounds errors. Bounds checks were
+retained and all six failed setup/build stages were recorded with raw logs.
+This is a tool/model-validation limit, not an RTL or FPGA performance result.
+
+646169 regenerated eight plot types in PNG/PDF/SVG plus coverage, FLOPs/cycle,
+matched speedups and tile tables. 646180 independently passed artifact/data/link
+checks, all sixteen statuses, fourteen matched comparisons, tensor/DXA counts,
+ELF formats and byte-identical original documents. Key repeated cycles agree
+exactly. Retired scratch on c00/c03/c04 was checksum-archived and cleaned;
+reusable environments and raw evidence remain. P0–P6 acceptance gates COMPLETE.

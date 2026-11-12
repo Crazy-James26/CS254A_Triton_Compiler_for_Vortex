@@ -1,0 +1,29 @@
+open device connection
+input type: fp16, output type: fp32
+WGMMA tile: M=4, N=8, K=8
+CTA tile: M=16 (warps=4)
+grid: 8x4
+block: 16x1
+matrix A: 64x64
+matrix B: 64x64
+smem: 384 bytes
+mc_group_size=4 (intra-core multicast)
+allocate device memory
+A_addr=0x10000
+B_addr=0x12000
+C_addr=0x14000
+upload source data
+load kernel module
+start device
+download result
+wait for completion
+Elapsed time: 297 ms
+verify result
+reference drift: max=3 ULP, bound=12 ULP (K=64)
+PERF: instrs=58688, cycles=86043, IPC=0.682
+PASSED!
+5ee179dedccf2540d5dc271760072e8b22ee08ae9adf4ef0ac8186e1e170190e  /scratch/jameszhang23/Triton_2_Vortex_Compiler/node-env/build/sw/runtime/libsimx.so
+201e161b762db9e2a5342eb71dd9eafd60db83b79dff4415677cee7758b0faf3  /scratch/jameszhang23/Triton_2_Vortex_Compiler/node-env/build/sw/VX_config.h
+2ada2039c5724de0527ad012da515da4e7e5c874e53afb9fe9eeb9fb491c149e  /scratch/jameszhang23/Triton_2_Vortex_Compiler/node-env/build/sw/VX_types.h
+/opt/spack/opt/spack/linux-ubuntu22.04-x86_64_v3/gcc-12.1.0/iverilog-12_0-bv6aasmgont672y4ayc44cnk4pxv66pq/bin/iverilog
+Replicated node native tensor/DXA smoke passed

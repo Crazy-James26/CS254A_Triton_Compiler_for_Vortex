@@ -93,3 +93,6 @@ PASS and nine TIMEOUT; T2 and native tensor each have four PASS and six TIMEOUT.
 The four matched speedups (native/Triton) are 1.899× / 1.261× at S=64, D=64/128,
 and 2.007× / 1.352× at S=128. CSVs retain all ten rows and null missing cycles.
 P6 will extend selected cases; P5 does not claim the timed-out shapes are correct.
+
+P6 subsequently verified S=256 at both dimensions with longer deadlines. Final
+attention coverage is six numerical passes and four timeouts; see P6_evaluation.md.

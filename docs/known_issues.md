@@ -2,8 +2,9 @@
 
 ## Open
 
-- P0–P3 gates passed; P4 is in progress. SCF loops and WGMMA are execution-tested;
-  DXA lowering is implemented with device verification pending.
+- P0–P6 gates passed, with recorded limits. T2
+  verifies GEMM through 512 and causal attention through S=256 at D=64/128;
+  larger timed probes remain numerically unverified.
 - Vortex LLVM 20 and Triton LLVM 21 cannot share compiler C++ objects. P2's
   TTIR → generated C++ → LLVM 20 file boundary is now execution-tested.
 - Pinned DXA documentation omits BlockMajor/Flat support present in source;
@@ -33,8 +34,8 @@ two-launch contract passed in 644015. See IR-006 for recovered values/limits.
 
 ## P2 limitations and resolved failures
 
-The compiler parses a version-pinned straight-line TTIR subset; unsupported
-operators fail explicitly. Runtime accepts contiguous NumPy arrays and exact
+P2 began with a version-pinned straight-line subset; P3/P5 added loops, tensor
+dots, reductions and exp. Unsupported operators fail explicitly. Runtime accepts contiguous NumPy arrays and exact
 aliases, but not partial-overlap views or standard Triton JIT launch syntax.
 Signedness, unused literal helpers and integer lvalue casts were caught and
 fixed without disabling warnings. All seven final device tests passed in 644140.
@@ -48,3 +49,27 @@ during repeated teardown/reopen is suspected, not proven. Regression cases now
 use one device lifetime per worker process; the common runner already does so.
 The Python driver explicitly refuses a second device lifetime in one process.
 The pinned upstream simulator is unchanged. See P4_dxa.md for evidence.
+
+## Evaluation limits (P6)
+
+Performance is simulated; no FPGA board run has been performed. T3 double
+buffering is unimplemented. The explicit compilation API accepts contiguous
+NumPy buffers, with one device lifetime per process. Unsupported TTIR fails
+explicitly. Full-output attention uses 9024/16192 local bytes at D=64/128.
+Fast exp is an explicit option; the sampled 1-ULP result is not a global proof.
+Timed-out shapes are unverified. TCU/DXA utilization and occupancy are not
+measured counters.
+
+645755/645756/645757 were preempted and retained as PREEMPTED records. Normal
+queue retries could not start under the user's existing memory quota; only our
+pending jobs were cancelled and low-QOS work moved to available nodes. No other
+project's allocation was changed.
+
+RTL attempts exposed an omitted unconditional TLB package and existing width,
+latch, multiple-driver and combinational-loop warnings. Build input is overridden;
+warnings remain visible under -Wno-fatal for exploratory numerical validation.
+This is not lint closure. Installed Verilator also defaults to unavailable
+ccache; nested make receives OBJCACHE= and system GCC 11. A checked zero-extension
+repair removes the generated LSU mux padding read (4100 independent selections),
+but generated FPU DPI C++ has further array-bounds errors. RTL never reached
+kernel execution. Bounds checks remain enabled; there is no RTL numerical pass.

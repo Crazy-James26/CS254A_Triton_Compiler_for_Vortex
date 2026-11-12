@@ -6,8 +6,21 @@ Original materials are in `doc/`: the proposal PDF and the implementation plan
 are byte-for-byte copies of the supplied attachments. The current scope is P0–P6.
 
 See [phase goals](doc/goals.md), [implementation log](docs/implementation_log.md),
-and [P0 report](docs/phases/P0_environment.md) for progress and verification.
+and [course report](reports/final_report.md) for progress and verification.
 
 Source and reports live here in home. Builds, caches, simulation working files,
 and temporary traces live in project-owned scratch directories on c00–c05;
 Slurm assigns the compute resources. Durable logs are copied back to home.
+
+The tested path is Triton source → canonical TTIR → generated cooperative C++ →
+Vortex LLVM 20 → RV32 ELF/vxbin. It includes masked SIMT operations, loops,
+FP16/FP32 WGMMA, eligible DXA staging and fused causal streaming attention.
+Unsupported TTIR fails explicitly; standard Triton launch syntax is not integrated.
+
+Use the checked Slurm scripts, not the login node, for compilation and execution.
+[Reproduction instructions](reports/reproduction.md) explain environments,
+individual cases, timeout/resume, numerical checks and plot regeneration.
+[Primary coverage](reports/results_tables.md) retains all 16 required shapes,
+including timeouts. [Raw records](experiments/results.jsonl) preserve failed and
+interrupted attempts; [summaries](experiments/summaries/final_results.csv) contain
+only supported measurements with missing metrics left empty.

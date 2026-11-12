@@ -1,0 +1,223 @@
+{
+  "run_id": "p4_gemm_c3cca3e9488d4ed08642d30c4b722a6d",
+  "phase": "P4",
+  "workload": "gemm",
+  "implementation": "triton_t2",
+  "options": {
+    "enable_wgmma": true,
+    "enable_dxa": true
+  },
+  "status": "PASS",
+  "grid": [
+    4,
+    8
+  ],
+  "signature": {
+    "a": "*fp16",
+    "b": "*fp16",
+    "c": "*fp32",
+    "M": "i32",
+    "N": "i32",
+    "K": "i32",
+    "BM": "constexpr",
+    "BN": "constexpr",
+    "BK": "constexpr"
+  },
+  "constants": {
+    "BM": 16,
+    "BN": 8,
+    "BK": 16
+  },
+  "seed": 23,
+  "simulator": "simx_timed",
+  "vortex_commit": "942e381aadd9660128470dc5c0d18ad27d7e0a4b",
+  "triton_commit": "d654e0f2d91f07496454e0fcbec2a9b97df37d47",
+  "backend_commit": "000cf670bb5a2aea96251120bff159ca272d6906",
+  "hw_config_hash": "ba3b1f94afaf5aec1133102ae9dd5b6ebd657a6a6e775d082e8956d0d352b851",
+  "node": "c04",
+  "job_id": "645785",
+  "output_shape": [
+    64,
+    64
+  ],
+  "input_sha256": {
+    "0": "f40a1f8f0f599cb3be688342b731de205f4fc34f14043af2422c067b6241f3e7",
+    "1": "a30fdca9443c7b1c71274e2b6ae4d063bed6ece2fab7b945028f9efcbe2d4471",
+    "2": "ad6b6454c90d30e77f354fd0e93c4482b2242d2fa8035a93d626c9f109456125"
+  },
+  "performance": {
+    "device_cycles": 205457,
+    "retired_instructions": 178752,
+    "compile_time_ms": 242.20816232264042,
+    "tcu_utilization": null,
+    "dxa_utilization": null,
+    "tcu_retired_uops": 16384,
+    "lsu_retired_traces": 41856,
+    "dxa_transfers": 256,
+    "dxa_gmem_reads": 4096,
+    "dxa_lmem_writes": 18432,
+    "driver_wall_time_ms": 908.9566338807344
+  },
+  "artifacts": {
+    "ttir": "/home/jameszhang23/CS254/Triton_2_Vortex_Compiler/experiments/runs/P4/p4_gemm_c3cca3e9488d4ed08642d30c4b722a6d/gemm.ttir",
+    "vxcpp": "/home/jameszhang23/CS254/Triton_2_Vortex_Compiler/experiments/runs/P4/p4_gemm_c3cca3e9488d4ed08642d30c4b722a6d/gemm.vxcpp",
+    "llir": "/home/jameszhang23/CS254/Triton_2_Vortex_Compiler/experiments/runs/P4/p4_gemm_c3cca3e9488d4ed08642d30c4b722a6d/gemm.llir",
+    "asm": "/home/jameszhang23/CS254/Triton_2_Vortex_Compiler/experiments/runs/P4/p4_gemm_c3cca3e9488d4ed08642d30c4b722a6d/gemm.asm",
+    "vxbin": "/home/jameszhang23/CS254/Triton_2_Vortex_Compiler/experiments/runs/P4/p4_gemm_c3cca3e9488d4ed08642d30c4b722a6d/gemm.vxbin"
+  },
+  "metadata": {
+    "abi": [
+      {
+        "type": "!tt.ptr<f16>",
+        "offset": 0,
+        "bytes": 8,
+        "pointer": true
+      },
+      {
+        "type": "!tt.ptr<f16>",
+        "offset": 8,
+        "bytes": 8,
+        "pointer": true
+      },
+      {
+        "type": "!tt.ptr<f32>",
+        "offset": 16,
+        "bytes": 8,
+        "pointer": true
+      },
+      {
+        "type": "i32",
+        "offset": 24,
+        "bytes": 4,
+        "pointer": false
+      },
+      {
+        "type": "i32",
+        "offset": 28,
+        "bytes": 4,
+        "pointer": false
+      },
+      {
+        "type": "i32",
+        "offset": 32,
+        "bytes": 4,
+        "pointer": false
+      }
+    ],
+    "allowed_dot_input_precisions": [
+      "ieee"
+    ],
+    "args_size": 40,
+    "artifact_directory": "/scratch/jameszhang23/Triton_2_Vortex_Compiler/p6-645785/compile/compile_82_aow6j",
+    "block_threads": 16,
+    "cluster_dims": [
+      1,
+      1,
+      1
+    ],
+    "debug": false,
+    "default_dot_input_precision": "ieee",
+    "dxa_decisions": [
+      {
+        "result": "%48",
+        "eligible": true,
+        "slot": 0,
+        "layout": "row_major"
+      },
+      {
+        "result": "%64",
+        "eligible": true,
+        "slot": 1,
+        "layout": "block_major"
+      }
+    ],
+    "dxa_descriptors": [
+      {
+        "slot": 0,
+        "argument": 0,
+        "height": {
+          "argument": 3
+        },
+        "width": {
+          "argument": 5
+        },
+        "tile": [
+          16,
+          16
+        ],
+        "element_bytes": 2,
+        "layout": "row_major",
+        "row_coordinate": "(16*uint32_t(blockIdx.x))",
+        "column_coordinate": "(16*uint32_t(v_12_index))"
+      },
+      {
+        "slot": 1,
+        "argument": 1,
+        "height": {
+          "argument": 5
+        },
+        "width": {
+          "argument": 4
+        },
+        "tile": [
+          16,
+          8
+        ],
+        "element_bytes": 2,
+        "layout": "block_major",
+        "row_coordinate": "(16*uint32_t(v_12_index))",
+        "column_coordinate": "(8*uint32_t(blockIdx.y))"
+      }
+    ],
+    "enable_dxa": true,
+    "enable_fast_math": false,
+    "enable_fp_fusion": true,
+    "enable_wgmma": true,
+    "hash": "75954e05e817eb79e26cff9a5f49341811fd8b03773c1507db026f7bf4288159",
+    "max_num_imprecise_acc_default": 0,
+    "name": "gemm",
+    "num_ctas": 1,
+    "num_stages": 1,
+    "num_warps": 4,
+    "reuse_local_buffers": false,
+    "sanitize_overflow": false,
+    "shared": 2304,
+    "supported_fp8_dtypes": [],
+    "target": {
+      "backend": "vortex",
+      "arch": "rv32",
+      "warp_size": 4
+    },
+    "triton_version": "3.3.1",
+    "wgmma_call_sites": 1,
+    "wgmma_uops_per_warp_instruction": 16
+  },
+  "compilation_hash": "75954e05e817eb79e26cff9a5f49341811fd8b03773c1507db026f7bf4288159",
+  "correctness": {
+    "passed": true,
+    "max_abs_error": 3.2549723982810974e-07,
+    "max_rel_error": 0.00011854474652249673,
+    "nrmse": 7.991488291241885e-08,
+    "atol": 0.0001,
+    "rtol": 0.0001
+  },
+  "wgmma_encoding": [
+    {
+      "address": 2147484352,
+      "word": 67178507,
+      "output_format": 0,
+      "input_format": 2,
+      "flags": 0
+    },
+    {
+      "address": 2147484400,
+      "word": 67178507,
+      "output_format": 0,
+      "input_format": 2,
+      "flags": 0
+    }
+  ],
+  "expected_wgmma_warp_instructions": 1024,
+  "expected_tcu_retired_uops": 16384,
+  "expected_dxa_transfers": 256
+}

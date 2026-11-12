@@ -1,6 +1,7 @@
 """Archive retired compiler runs before removing their scratch intermediates."""
 
 import argparse
+import fcntl
 import hashlib
 import json
 import os
@@ -22,11 +23,13 @@ def main():
     scratch = Path('/scratch/jameszhang23/Triton_2_Vortex_Compiler')
     active = set(subprocess.check_output(['squeue', '-r', '-h', '-u', str(os.getuid()), '-o', '%A'], text=True).split())
     records = []
-    for directory in sorted(scratch.glob(args.phase.lower()+'-*')):
-        match = re.fullmatch(args.phase.lower()+r'-(?:sweep-)?(\d+)', directory.name)
+    prefixes = [args.phase.lower()]+(['exp'] if args.phase == 'P5' else [])
+    directories = [directory for prefix in prefixes for directory in scratch.glob(prefix+'-*')]
+    for directory in sorted(directories):
+        match = re.fullmatch('(?:'+'|'.join(prefixes)+r')-(?:sweep-)?(\d+)', directory.name)
         if not match or match[1] in active or directory.is_symlink(): continue
         destination = project/'experiments/runs'/args.phase/('archive-'+directory.name)
-        for name in ['compile', 'triton-cache']:
+        for name in ['compile', 'triton-cache', 'cache']:
             source = directory/name
             if not source.exists(): continue
             target = destination/name
@@ -44,6 +47,7 @@ def main():
         records.append(record)
     output = project/'experiments/cleanup.jsonl'
     with output.open('a') as stream:
+        fcntl.flock(stream, fcntl.LOCK_EX)
         for record in records: stream.write(json.dumps(record)+'\n')
     print(f'Archived {len(records)} retired {args.phase} runs; cleaned={args.clean}', flush=True)
 

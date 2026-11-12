@@ -5,7 +5,7 @@ case "$(hostname -s)" in
   c00)
     python=/scratch/jameszhang23/Triton_2_Vortex_Compiler/frontend-643911/venv/bin/python
     export TRITON_VORTEX_BUILD=/scratch/jameszhang23/Triton_2_Vortex_Compiler/p0-643899/build32_tensor_dxa ;;
-  c03)
+  c03|c04)
     python=/scratch/jameszhang23/Triton_2_Vortex_Compiler/node-env/venv/bin/python
     export TRITON_VORTEX_BUILD=/scratch/jameszhang23/Triton_2_Vortex_Compiler/node-env/build ;;
   *) echo 'Prepare and register this node before execution'; exit 1 ;;
