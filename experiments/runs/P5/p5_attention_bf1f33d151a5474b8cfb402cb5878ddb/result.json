@@ -1,0 +1,190 @@
+{
+  "run_id": "p5_attention_bf1f33d151a5474b8cfb402cb5878ddb",
+  "phase": "P5",
+  "workload": "attention",
+  "implementation": "triton_t2",
+  "options": {
+    "enable_wgmma": true,
+    "enable_dxa": true
+  },
+  "status": "FAIL",
+  "grid": [
+    2,
+    2,
+    2
+  ],
+  "signature": {
+    "q": "*fp16",
+    "k": "*fp16",
+    "v": "*fp16",
+    "output": "*fp32",
+    "S": "constexpr",
+    "D": "constexpr",
+    "HEADS": "constexpr",
+    "BM": "constexpr",
+    "BN": "constexpr",
+    "BO": "constexpr"
+  },
+  "constants": {
+    "S": 17,
+    "D": 64,
+    "HEADS": 2,
+    "BM": 16,
+    "BN": 8,
+    "BO": 32
+  },
+  "seed": 0,
+  "simulator": "simx_timed",
+  "vortex_commit": "942e381aadd9660128470dc5c0d18ad27d7e0a4b",
+  "triton_commit": "d654e0f2d91f07496454e0fcbec2a9b97df37d47",
+  "backend_commit": "b9d98fdbac53f8e2b55b01c3e00b99d9c2337e80",
+  "hw_config_hash": "ba3b1f94afaf5aec1133102ae9dd5b6ebd657a6a6e775d082e8956d0d352b851",
+  "node": "c03",
+  "job_id": "645399",
+  "output_shape": [
+    1,
+    2,
+    17,
+    64
+  ],
+  "input_sha256": {
+    "0": "918f365222ec0ccee6d0bf35a2e99d7af22b7632da9d6d37f443fb9217710cf0",
+    "1": "2c501dba46bf2972e76bfbecba14a4b3816e62cc1d63a410f42c5cf275401215",
+    "2": "384f19f4465c8054fa0547abea56df15230a0b5413b997e0c087a8db1404b461",
+    "3": "ce4f41472126b4efe20d571f519960b1632d0c4b93aaa9c5f0223d66f4c77f8a"
+  },
+  "performance": {
+    "device_cycles": null,
+    "retired_instructions": null,
+    "compile_time_ms": 2569.10840398632,
+    "tcu_utilization": null,
+    "dxa_utilization": null
+  },
+  "artifacts": {
+    "ttir": "/home/jameszhang23/CS254/Triton_2_Vortex_Compiler/experiments/runs/P5/p5_attention_bf1f33d151a5474b8cfb402cb5878ddb/attention.ttir",
+    "vxcpp": "/home/jameszhang23/CS254/Triton_2_Vortex_Compiler/experiments/runs/P5/p5_attention_bf1f33d151a5474b8cfb402cb5878ddb/attention.vxcpp",
+    "llir": "/home/jameszhang23/CS254/Triton_2_Vortex_Compiler/experiments/runs/P5/p5_attention_bf1f33d151a5474b8cfb402cb5878ddb/attention.llir",
+    "asm": "/home/jameszhang23/CS254/Triton_2_Vortex_Compiler/experiments/runs/P5/p5_attention_bf1f33d151a5474b8cfb402cb5878ddb/attention.asm",
+    "vxbin": "/home/jameszhang23/CS254/Triton_2_Vortex_Compiler/experiments/runs/P5/p5_attention_bf1f33d151a5474b8cfb402cb5878ddb/attention.vxbin",
+    "error": "/home/jameszhang23/CS254/Triton_2_Vortex_Compiler/experiments/runs/P5/p5_attention_bf1f33d151a5474b8cfb402cb5878ddb/error.log"
+  },
+  "metadata": {
+    "abi": [
+      {
+        "type": "!tt.ptr<f16>",
+        "offset": 0,
+        "bytes": 8,
+        "pointer": true
+      },
+      {
+        "type": "!tt.ptr<f16>",
+        "offset": 8,
+        "bytes": 8,
+        "pointer": true
+      },
+      {
+        "type": "!tt.ptr<f16>",
+        "offset": 16,
+        "bytes": 8,
+        "pointer": true
+      },
+      {
+        "type": "!tt.ptr<f32>",
+        "offset": 24,
+        "bytes": 8,
+        "pointer": true
+      }
+    ],
+    "allowed_dot_input_precisions": [
+      "ieee"
+    ],
+    "args_size": 32,
+    "artifact_directory": "/scratch/jameszhang23/Triton_2_Vortex_Compiler/p5-645399/compile/compile_bjamc0kj",
+    "block_threads": 16,
+    "cluster_dims": [
+      1,
+      1,
+      1
+    ],
+    "debug": false,
+    "default_dot_input_precision": "ieee",
+    "dxa_decisions": [
+      {
+        "result": "%28",
+        "eligible": true,
+        "slot": 0,
+        "layout": "row_major"
+      },
+      {
+        "result": "%66",
+        "eligible": false,
+        "reason": "noncontiguous columns"
+      },
+      {
+        "result": "%102",
+        "eligible": true,
+        "slot": 1,
+        "layout": "row_major"
+      }
+    ],
+    "dxa_descriptors": [
+      {
+        "slot": 0,
+        "argument": 0,
+        "height": {
+          "constant": 34
+        },
+        "width": {
+          "constant": 64
+        },
+        "tile": [
+          16,
+          64
+        ],
+        "element_bytes": 2,
+        "layout": "row_major",
+        "row_coordinate": "(16*uint32_t(blockIdx.x)+17*uint32_t(blockIdx.y))",
+        "column_coordinate": "0"
+      },
+      {
+        "slot": 1,
+        "argument": 2,
+        "height": {
+          "constant": 34
+        },
+        "width": {
+          "constant": 64
+        },
+        "tile": [
+          8,
+          32
+        ],
+        "element_bytes": 2,
+        "layout": "row_major",
+        "row_coordinate": "(1*uint32_t(v_32_3_index)+17*uint32_t(blockIdx.y))",
+        "column_coordinate": "(32*uint32_t(blockIdx.z))"
+      }
+    ],
+    "enable_dxa": true,
+    "enable_fp_fusion": true,
+    "enable_wgmma": true,
+    "hash": "e4e2609a4452a975d08ecdc37ae808a4cc9b1ff6bc1946749e26a950966dcf3a",
+    "max_num_imprecise_acc_default": 0,
+    "name": "attention",
+    "num_ctas": 1,
+    "num_stages": 1,
+    "num_warps": 4,
+    "sanitize_overflow": false,
+    "shared": 11136,
+    "supported_fp8_dtypes": [],
+    "target": {
+      "backend": "vortex",
+      "arch": "rv32",
+      "warp_size": 4
+    },
+    "triton_version": "3.3.1",
+    "wgmma_call_sites": 2,
+    "wgmma_uops_per_warp_instruction": 16
+  },
+  "compilation_hash": "e4e2609a4452a975d08ecdc37ae808a4cc9b1ff6bc1946749e26a950966dcf3a"
+}

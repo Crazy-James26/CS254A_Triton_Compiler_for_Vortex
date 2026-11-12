@@ -65,6 +65,8 @@ def main():
     parser.add_argument('--implementation', default='auto',
                         choices=['auto', 'native_unfused', 'native_unfused_tcu', 'native_wgmma_dxa', 'triton_t0', 'triton_t1', 'triton_t2'])
     parser.add_argument('--phase', default='P1')
+    parser.add_argument('--simulation-mode', choices=['timed', 'functional'], default='timed')
+    parser.add_argument('--attention-config', choices=['split32', 'full', 'full_fast'], default='full_fast')
     args = parser.parse_args()
     node = socket.gethostname().split('.')[0]
     if node not in {f'c0{i}' for i in range(6)}:
@@ -75,6 +77,10 @@ def main():
     if args.timeout <= 0 or args.repeats < 1 or args.warmup < 0:
         parser.error('invalid timeout/repetition count')
     scratch.mkdir(parents=True, exist_ok=True)
+    functional_build = '-DSIMX_FUNCTIONAL' in (args.build/'sw/runtime/simx_rt_config.stamp').read_text()
+    if functional_build != (args.simulation_mode == 'functional'):
+        parser.error('simulation mode disagrees with the selected runtime build')
+    os.environ['TRITON_VORTEX_SIMULATION'] = args.simulation_mode
     lock = json.loads((PROJECT/'environment.lock').read_text())
     hardware = json.loads((PROJECT/'experiments/configs/vortex.json').read_text())
     hardware_hash = hardware['variants']['tensor_dxa']['sha256']
@@ -99,7 +105,7 @@ def main():
         if implementation == 'auto':
             implementation = 'native_wgmma_dxa' if case['workload'] == 'gemm' else 'native_unfused'
         for repeat in range(-args.warmup, args.repeats):
-            key = json.dumps([args.phase, case['id'], implementation, args.pattern, args.seed, repeat, hardware_hash, digest])
+            key = json.dumps([args.phase, args.simulation_mode, args.attention_config, case['id'], implementation, args.pattern, args.seed, repeat, hardware_hash, digest])
             if args.resume and any(r.get('resume_key') == key and r['status'] in {'PASS', 'UNSUPPORTED'}
                                    for r in previous):
                 continue
@@ -121,12 +127,13 @@ def main():
                 'workload': workload, 'shape': shape, 'dtype': 'fp16_accfp32',
                 'implementation': implementation,
                 'layout': 'row_major' if workload == 'gemm' else 'BHSD',
-                'algorithm': 'gemm' if workload == 'gemm' else 'unfused',
-                'intermediate_precision': ({'scores': 'fp32', 'probabilities': 'fp16' if target == 'attention_tcu' else 'fp32'}
+                'algorithm': 'gemm' if workload == 'gemm' else ('streaming_online' if implementation.startswith('triton') else 'unfused'),
+                'attention_config': args.attention_config if workload == 'attention' and implementation.startswith('triton') else None,
+                'intermediate_precision': ({'scores': 'fp32', 'probabilities': 'fp16' if target == 'attention_tcu' or implementation.startswith('triton') else 'fp32'}
                                            if workload == 'attention' else {}),
                 'requested_timeout_seconds': args.timeout,
                 'seed': args.seed, 'pattern': args.pattern, 'repeat': repeat, 'warmup': repeat < 0,
-                'simulator': 'simx_timed', 'vortex_commit': lock['vortex']['commit'],
+                'simulator': 'simx_'+args.simulation_mode, 'vortex_commit': lock['vortex']['commit'],
                 'triton_commit': lock['triton']['commit'], 'backend_commit': revision,
                 'source_sha256': digest, 'hw_config_hash': hardware_hash,
                 'node': node, 'job_id': os.environ.get('SLURM_JOB_ID'), 'resume_key': key,
@@ -141,8 +148,6 @@ def main():
                 if ((workload == 'gemm' and implementation not in {'native_wgmma_dxa', 'triton_t0', 'triton_t1', 'triton_t2'})
                         or (workload == 'attention' and implementation == 'native_wgmma_dxa')):
                     record.update(status='UNSUPPORTED', reason='implementation does not implement this workload')
-                elif workload == 'attention' and implementation.startswith('triton'):
-                    record.update(status='UNSUPPORTED', reason='attention compiler work belongs to P5')
                 elif workload == 'gemm' and implementation == 'native_wgmma_dxa' and (shape['M'] % 64 or shape['N'] % 8 or shape['K'] % 8):
                     record.update(status='UNSUPPORTED', reason='upstream multicast requires M%64=N%8=K%8=0')
                 else:
@@ -158,7 +163,8 @@ def main():
                         (work/'case.json').write_text(json.dumps(case))
                         command = [sys.executable, str(PROJECT/'benchmarks/triton_worker.py'),
                                    '--case-json', str(work/'case.json'), '--work', str(work),
-                                   '--logs', str(logs), '--implementation', implementation]
+                                   '--logs', str(logs), '--implementation', implementation,
+                                   '--attention-config', args.attention_config]
                     else:
                         command = [str(executable), str(binary_dir/'kernel.vxbin'),
                                    str(work), str(work/'output.bin'), *map(str, dims)]
@@ -174,7 +180,7 @@ def main():
                         worker = json.loads((logs/'worker_metrics.json').read_text())
                         record['compiler_metrics'] = worker
                         record['performance']['compile_time_ms'] = worker['compile_time_ms']
-                        record['artifacts']['binary'] = str(logs/'gemm.vxbin')
+                        record['artifacts']['binary'] = str(logs/f'{workload}.vxbin')
                     if state != 'OK':
                         record.update(status=state, reason='benchmark process timed out' if state == 'TIMEOUT' else 'benchmark process failed; see log')
                     else:
@@ -182,6 +188,9 @@ def main():
                         metrics = compare(actual, reference)
                         record['correctness'] = metrics
                         record['performance'].update(parse_measurement((logs/'run.log').read_text()))
+                        if args.simulation_mode == 'functional':
+                            record['functional_step_count'] = record['performance']['device_cycles']
+                            record['performance']['device_cycles'] = None
                         record['status'] = 'PASS' if metrics['passed'] else 'FAIL'
                         if not metrics['passed']:
                             np.savez_compressed(logs/'failure.npz', **inputs, actual=actual, reference=reference)

@@ -34,7 +34,8 @@ class EndToEnd(unittest.TestCase):
     implementation = 'triton_t0'
     options = {}
 
-    def compile_and_run(self, function, signature, constants, grid, args, expected, output, seed=None, expected_tcu=None):
+    def compile_and_run(self, function, signature, constants, grid, args, expected, output,
+                        seed=None, expected_tcu=None, expected_probes=None, validator=None):
         run_id = f'{self.phase.lower()}_{function.__name__}_{uuid.uuid4().hex}'
         logs = PROJECT/'experiments/runs'/self.phase/run_id
         logs.mkdir()
@@ -64,13 +65,14 @@ class EndToEnd(unittest.TestCase):
                 else: path.write_text(data)
                 record['artifacts'][extension] = str(path)
             source = Path(compiled.metadata.artifact_directory)
-            for name in ['kernel.elf', 'kernel.dump', 'commands.jsonl', 'tools.log']:
+            for name in ['kernel.elf', 'kernel.dump', 'commands.jsonl', 'tools.log', 'fp32_math.h']:
                 if (source/name).exists(): shutil.copy2(source/name, logs/name)
             record['metadata'] = compiled.metadata._asdict()
             record['compilation_hash'] = compiled.hash
             record['metadata']['target'] = vars(compiled.metadata.target)
             record['performance'].update(VortexDriver().launch(compiled, grid, args))
-            metrics = compare(output, expected, atol=0.0001, rtol=0.0001)
+            metrics = (validator(output, expected) if validator is not None else
+                       compare(output, expected, atol=0.0001, rtol=0.0001))
             record['correctness'] = metrics
             record['status'] = 'PASS' if metrics['passed'] else 'FAIL'
             self.assertTrue(metrics['passed'], metrics)
@@ -100,8 +102,12 @@ class EndToEnd(unittest.TestCase):
             required = getattr(self, 'required_dxa_descriptors', None)
             if required is not None and compiled.metadata.wgmma_call_sites:
                 self.assertEqual(len(compiled.metadata.dxa_descriptors), required)
-        except Exception:
-            record['status'] = 'FAIL'
+            if expected_probes is not None:
+                record['expected_probes'] = expected_probes
+                for key, value in expected_probes.items():
+                    self.assertEqual(record['performance'][key], value, key)
+        except Exception as error:
+            record['status'] = 'TIMEOUT' if 'VX_ERR_TIMEOUT' in str(error) else 'FAIL'
             (logs/'error.log').write_text(traceback.format_exc())
             record['artifacts']['error'] = str(logs/'error.log')
             raise

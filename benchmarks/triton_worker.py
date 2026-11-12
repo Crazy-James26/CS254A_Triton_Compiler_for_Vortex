@@ -19,6 +19,7 @@ sys.path.insert(0, str(PROJECT))
 from backend.vortex.backend.driver import VortexDriver
 from backend.vortex.binary import wgmma_instructions
 from kernels.gemm import gemm
+from kernels.attention import attention
 
 
 def main():
@@ -27,31 +28,61 @@ def main():
     parser.add_argument('--work', type=Path, required=True)
     parser.add_argument('--logs', type=Path, required=True)
     parser.add_argument('--implementation', choices=['triton_t0', 'triton_t1', 'triton_t2'], required=True)
+    parser.add_argument('--attention-config', choices=['split32', 'full', 'full_fast'], default='full_fast')
     args = parser.parse_args()
     case = json.loads(args.case_json.read_text())
-    m, n, k = (case['shape'][key] for key in ['M', 'N', 'K'])
-    a = np.fromfile(args.work/'a.bin', dtype='<f2').reshape(m, k)
-    b = np.fromfile(args.work/'b.bin', dtype='<f2').reshape(k, n)
-    c = np.full((m, n), np.nan, dtype=np.float32)
-    signature = dict(a='*fp16', b='*fp16', c='*fp32', M='i32', N='i32', K='i32',
-                     BM='constexpr', BN='constexpr', BK='constexpr')
+    workload, shape = case['workload'], case['shape']
+    if workload == 'gemm':
+        m, n, k = (shape[key] for key in ['M', 'N', 'K'])
+        a = np.fromfile(args.work/'a.bin', dtype='<f2').reshape(m, k)
+        b = np.fromfile(args.work/'b.bin', dtype='<f2').reshape(k, n)
+        c = np.full((m, n), np.nan, dtype=np.float32)
+        function = gemm
+        signature = dict(a='*fp16', b='*fp16', c='*fp32', M='i32', N='i32', K='i32',
+                         BM='constexpr', BN='constexpr', BK='constexpr')
+        constants, tile = dict(BM=16, BN=8, BK=16), dict(BM=16, BN=8, BK=16)
+        grid, arguments = ((m+15)//16, (n+7)//8), [a, b, c, m, n, k]
+        key_tiles = math.ceil(m/16)*math.ceil(n/8)*math.ceil(k/16)
+        expected_tcu = key_tiles*2*4*16
+        expected_dxa = key_tiles*2
+    else:
+        batch, heads, sequence, dimension = (shape[key] for key in ['B', 'H', 'S', 'D'])
+        arrays = [np.fromfile(args.work/f'{name}.bin', dtype='<f2').reshape(batch, heads, sequence, dimension)
+                  for name in ['q', 'k', 'v']]
+        c = np.full(arrays[0].shape, np.nan, dtype=np.float32)
+        function = attention
+        signature = dict(q='*fp16', k='*fp16', v='*fp16', output='*fp32',
+                         S='constexpr', D='constexpr', HEADS='constexpr',
+                         BM='constexpr', BN='constexpr', BO='constexpr')
+        output_width = 32 if args.attention_config == 'split32' else dimension
+        constants = dict(S=sequence, D=dimension, HEADS=batch*heads, BM=16, BN=8, BO=output_width)
+        tile = dict(BM=16, BN=8, BO=output_width)
+        query_tiles, output_tiles = math.ceil(sequence/16), math.ceil(dimension/output_width)
+        grid, arguments = (query_tiles, batch*heads, output_tiles), [*arrays, c]
+        key_tiles = sum(math.ceil(min((i+1)*16, sequence)/8) for i in range(query_tiles))
+        expected_tcu = 64*(dimension//8+output_width//8)*batch*heads*output_tiles*key_tiles
+        expected_dxa = batch*heads*output_tiles*(query_tiles+key_tiles)
     options = dict(enable_wgmma=args.implementation != 'triton_t0',
                    enable_dxa=args.implementation == 'triton_t2')
+    if workload == 'attention':
+        options.update(reuse_local_buffers=args.attention_config != 'split32',
+                       enable_fast_math=args.attention_config == 'full_fast')
     started = time.monotonic()
-    compiled = triton.compile(ASTSource(gemm, signature, constexprs=dict(BM=16, BN=8, BK=16)),
+    compiled = triton.compile(ASTSource(function, signature, constexprs=constants),
                               target=GPUTarget('vortex', 'rv32', 4), options=options)
     metrics = dict(compile_time_ms=(time.monotonic()-started)*1000,
                    code_size_bytes=len(compiled.kernel), compilation_hash=compiled.hash,
-                   shared_bytes=compiled.metadata.shared, tile=dict(BM=16, BN=8, BK=16),
+                   shared_bytes=compiled.metadata.shared, tile=tile,
                    warp_count=4, cache_policy='shared_within_slurm_job',
                    cache_directory=os.environ.get('TRITON_CACHE_DIR'))
+    metrics['compiler_options'] = options
     for extension, value in compiled.asm.items():
-        output = args.logs/f'gemm.{extension}'
+        output = args.logs/f'{workload}.{extension}'
         if isinstance(value, bytes): output.write_bytes(value)
         else: output.write_text(value)
     artifacts = Path(compiled.metadata.artifact_directory)
-    for name in ['kernel.elf', 'kernel.dump', 'commands.jsonl', 'tools.log']:
-        shutil.copy2(artifacts/name, args.logs/name)
+    for name in ['kernel.elf', 'kernel.dump', 'commands.jsonl', 'tools.log', 'fp32_math.h']:
+        if (artifacts/name).exists(): shutil.copy2(artifacts/name, args.logs/name)
     metadata = compiled.metadata._asdict()
     metadata['target'] = vars(metadata['target'])
     (args.logs/'compiled_metadata.json').write_text(json.dumps(metadata, indent=2)+'\n')
@@ -59,18 +90,20 @@ def main():
         encoded = wgmma_instructions((args.logs/'kernel.elf').read_bytes())
         if not encoded: raise RuntimeError('T1 binary has no WGMMA instructions')
         metrics['wgmma_static_instructions'] = len(encoded)
-        metrics['expected_tcu_retired_uops'] = math.ceil(m/16)*math.ceil(n/8)*math.ceil(k/16)*2*4*16
+        metrics['expected_tcu_retired_uops'] = expected_tcu
     path = args.logs/'worker_metrics.json'
     path.write_text(json.dumps(metrics, indent=2)+'\n')
     # The parent owns the process deadline and kills the whole simulator group.
     os.environ['TRITON_VORTEX_EVENT_TIMEOUT_NS'] = str((1 << 64)-1)
-    measured = VortexDriver().launch(compiled, ((m+15)//16, (n+7)//8), [a, b, c, m, n, k])
+    measured = VortexDriver().launch(compiled, grid, arguments)
     metrics.update(measured)
     if options['enable_wgmma'] and measured['tcu_retired_uops'] != metrics['expected_tcu_retired_uops']:
         raise RuntimeError(f'TCU counter disagrees with tile expansion: {metrics}')
     if not options['enable_wgmma'] and measured['tcu_retired_uops'] != 0:
         raise RuntimeError('T0 unexpectedly executed tensor instructions')
-    expected_dxa = math.ceil(m/16)*math.ceil(n/8)*math.ceil(k/16)*len(compiled.metadata.dxa_descriptors)
+    if options['enable_dxa'] and len(compiled.metadata.dxa_descriptors) != 2:
+        raise RuntimeError('T2 requires the two expected proven DXA descriptors')
+    expected_dxa = expected_dxa if options['enable_dxa'] else 0
     metrics['expected_dxa_transfers'] = expected_dxa
     if measured['dxa_transfers'] != expected_dxa:
         raise RuntimeError(f'DXA counter disagrees with tile expansion: {metrics}')

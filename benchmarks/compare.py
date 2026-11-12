@@ -11,6 +11,8 @@ from benchmarks.records import load_records
 
 
 def matched_speedup(native, triton):
+    if native.get('simulator') != 'simx_timed' or triton.get('simulator') != 'simx_timed':
+        raise ValueError('speedup requires timed simulation')
     for field in ['shape', 'dtype', 'seed', 'pattern', 'hw_config_hash', 'input_sha256']:
         if (field not in native or field not in triton or native[field] is None
                 or triton[field] is None or native[field] != triton[field]):

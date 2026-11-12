@@ -62,6 +62,10 @@ class VortexDriver(DriverBase):
         if socket.gethostname().split('.')[0] not in {f'c0{i}' for i in range(6)}:
             raise RuntimeError('device execution requires c00–c05')
         build = Path(os.environ['TRITON_VORTEX_BUILD'])
+        functional = '-DSIMX_FUNCTIONAL' in (build/'sw/runtime/simx_rt_config.stamp').read_text()
+        requested = os.environ.get('TRITON_VORTEX_SIMULATION', 'timed')
+        if functional != (requested == 'functional'):
+            raise RuntimeError('requested simulation mode disagrees with the runtime build')
         os.environ['VORTEX_DRIVER'] = 'simx'
         self.library = C.CDLL(str(build/'sw/runtime/libvortex.so'), mode=C.RTLD_GLOBAL)
         pointer = C.POINTER(Handle)

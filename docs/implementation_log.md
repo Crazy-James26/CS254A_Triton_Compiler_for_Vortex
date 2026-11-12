@@ -355,3 +355,21 @@ roughly half. This serial implementation makes no overlap/utilization claim.
 256³ T2 reports 10800014 cycles and 1.846e-6 max absolute error. Complete
 descriptor/barrier/debugging analysis is in P4_dxa.md. P4 COMPLETE; P5 begins
 with a real streaming causal attention source and reductions/exp support.
+
+## IR-015 — Real streaming attention, local reuse and measured exp approximation
+
+Frontend 645367 exposed maxnum/add reduction regions and three loop carries.
+Implement those regions and FP32 exp, preserving causal/head/tail semantics.
+645399 passed minimal SIMT/tensor but its larger case hit the runtime deadline.
+Materialize shared exp values: all five checks in 645450 pass. Then add opt-in
+dot-input recycling constrained by SSA uses and loop depth, pointwise in-place
+accumulator updates and redundant-yield elimination. Full-output D=128 occupies
+16192 bytes and passes in 645527, avoiding fourfold QK recomputation.
+
+An optional degree-eight FP32 exp path avoids costly RV32 libm. 645545 measured
+at most 1 ULP across 20009 device samples and passed both attention dimensions
+without changing tolerance. Preserve the libm/default path and all three attention
+configurations. S=17/H=2/D=128 drops from 12660590 (split32/libm) to 3438539
+(full/libm) to 1103375 cycles (full/FP32 exp). The initial math invocation 645537
+incorrectly collected imported device tests together and hit the lifetime guard;
+repair test imports/selection, retaining its failures. See P5_attention.md.

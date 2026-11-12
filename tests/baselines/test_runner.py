@@ -47,11 +47,12 @@ class Runner(unittest.TestCase):
 
     def test_speedup_requires_matching_inputs_and_machine(self):
         native = dict(shape={'M': 64}, dtype='fp16_accfp32', seed=0, pattern='random',
-                      hw_config_hash='abc', input_sha256={'a': 'def'}, status='PASS',
+                      hw_config_hash='abc', input_sha256={'a': 'def'}, status='PASS', simulator='simx_timed',
                       performance={'device_cycles': 100})
         triton = dict(native, performance={'device_cycles': 50})
         self.assertEqual(matched_speedup(native, triton), 2)
         for field, value in [('dtype', 'fp32'), ('hw_config_hash', 'other'),
+                             ('simulator', 'simx_functional'),
                              ('input_sha256', {'a': 'different'})]:
             with self.assertRaises(ValueError):
                 matched_speedup(native, dict(triton, **{field: value}))

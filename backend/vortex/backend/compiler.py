@@ -32,6 +32,8 @@ class VortexOptions:
     max_num_imprecise_acc_default: int = 0
     enable_wgmma: bool = False
     enable_dxa: bool = False
+    reuse_local_buffers: bool = False
+    enable_fast_math: bool = False
 
     def hash(self):
         return hashlib.sha256(json.dumps(asdict(self), sort_keys=True).encode()).hexdigest()
@@ -48,7 +50,8 @@ class VortexBackend(BaseBackend):
 
     def hash(self):
         digest = hashlib.sha256()
-        for path in sorted((PROJECT/'backend/vortex').rglob('*.py')):
+        for path in sorted(path for path in (PROJECT/'backend/vortex').rglob('*')
+                           if path.suffix in {'.py', '.h'}):
             digest.update(path.read_bytes())
         digest.update((PROJECT/'environment.lock').read_bytes())
         return digest.hexdigest()
@@ -87,7 +90,8 @@ class VortexBackend(BaseBackend):
 
     @staticmethod
     def make_cpp(module, metadata, options):
-        lowering = Lowerer(str(module), options.num_warps, options.enable_wgmma, options.enable_dxa)
+        lowering = Lowerer(str(module), options.num_warps, options.enable_wgmma,
+                           options.enable_dxa, options.reuse_local_buffers, options.enable_fast_math)
         source = lowering.lower()
         metadata.update(lowering.metadata)
         return source
@@ -139,6 +143,8 @@ class VortexBackend(BaseBackend):
         metadata['artifact_directory'] = str(directory)
         source = directory/'kernel.cpp'
         source.write_text(source_text)
+        if 'fp32_math.h' in source_text:
+            (directory/'fp32_math.h').write_bytes((PROJECT/'backend/vortex/runtime/fp32_math.h').read_bytes())
         _, _, tools = cls.paths()
         cls.run_tool([str(tools/'llvm-vortex/bin/clang++'), *cls.flags(), '-std=c++17',
                       '-ffp-contract='+('fast' if metadata['enable_fp_fusion'] else 'off'),

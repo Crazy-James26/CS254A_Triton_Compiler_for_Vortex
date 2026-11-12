@@ -48,12 +48,23 @@ class Type:
 
 
 @dataclass
+class LocalBuffer:
+    offset: int
+    type: Type
+    depth: int
+    free: bool = False
+    carry: bool = False
+
+
+@dataclass
 class Value:
     type: Type
     expression: object
     typed: bool = False
     pattern: object = None
     layout: str = 'row_major'
+    buffer: object = None
+    pointwise: object = None
 
     def at(self, indices):
         expression = self.expression(tuple(indices))
@@ -74,7 +85,8 @@ def split_top(text, delimiter=','):
 
 
 class Lowerer:
-    def __init__(self, text, num_warps=4, enable_wgmma=False, enable_dxa=False):
+    def __init__(self, text, num_warps=4, enable_wgmma=False, enable_dxa=False,
+                 reuse_local_buffers=False, enable_fast_math=False):
         self.text = text
         self.num_warps = num_warps
         self.values = {}
@@ -89,6 +101,10 @@ class Lowerer:
         self.uniform_symbols = {f'p{axis}': f'blockIdx.{axis}' for axis in 'xyz'}
         self.nonnegative_symbols = set(self.uniform_symbols)
         self.uses = {}
+        self.reuse_local_buffers = reuse_local_buffers
+        self.buffers = []
+        self.loop_depth = 0
+        self.enable_fast_math = enable_fast_math
 
     @staticmethod
     def symbol(name):
@@ -108,14 +124,44 @@ class Lowerer:
         return tuple(f'(({index})/{math.prod(shape[i+1:])}%{extent})' for i, extent in enumerate(shape))
 
     def allocate(self, name, ty):
-        self.local_bytes = (self.local_bytes+15)//16*16
-        offset = self.local_bytes
-        self.local_bytes += math.prod(ty.shape)*ty.size
+        size = math.prod(ty.shape)*ty.size
+        buffer = next((block for block in self.buffers
+                       if self.reuse_local_buffers and block.free
+                       and math.prod(block.type.shape)*block.type.size == size), None)
+        if buffer is None:
+            self.local_bytes = (self.local_bytes+15)//16*16
+            buffer = LocalBuffer(self.local_bytes, ty, self.loop_depth)
+            self.buffers.append(buffer)
+            self.local_bytes += size
+        else:
+            buffer.type, buffer.depth, buffer.free = ty, self.loop_depth, False
         if self.local_bytes > 16384:
             raise NotImplementedError(f'tile needs {self.local_bytes} bytes of local memory')
         symbol = self.symbol(name)
-        self.emit(f'auto {symbol} = reinterpret_cast<{ty.ctype}*>(smem+{offset});')
-        return Value(ty, lambda indices: f'{symbol}[{self.flat_index(indices, ty.shape)}]', typed=True)
+        self.emit(f'auto {symbol} = reinterpret_cast<{ty.ctype}*>(smem+{buffer.offset});')
+        return Value(ty, lambda indices: f'{symbol}[{self.flat_index(indices, ty.shape)}]',
+                     typed=True, buffer=buffer)
+
+    def release_dot_inputs(self, names, values):
+        # Only dot-only inputs created inside this loop can be recycled. An
+        # outer Q tile is still needed on the next iteration, even at last use.
+        if not self.reuse_local_buffers: return
+        for name, value in zip(names, values):
+            block = value.buffer
+            uses = self.uses.get(name, [])
+            if (block is not None and not block.carry and block.depth == self.loop_depth
+                    and len(uses) == 1 and uses[0][0] == 'tt.dot'):
+                block.free = True
+
+    def dot_result(self, name, c):
+        block = c.pointwise
+        if (self.reuse_local_buffers and block is not None and block.carry
+                and block.type == c.type):
+            symbol = self.symbol(name)
+            self.emit(f'auto {symbol} = reinterpret_cast<{c.type.ctype}*>(smem+{block.offset});')
+            return Value(c.type, lambda indices: f'{symbol}[{self.flat_index(indices,c.type.shape)}]',
+                         typed=True, buffer=block)
+        return self.allocate(name, c.type)
 
     def materialize(self, name, ty, expression):
         if not ty.shape:
@@ -225,6 +271,20 @@ class Lowerer:
                 result = Value(ty, lambda indices: f'static_cast<{ty.ctype}>({args[0].at(indices)})')
         elif opcode == 'arith.select':
             result = Value(args[1].type, lambda indices: f'({args[0].at(indices)} ? {args[1].at(indices)} : {args[2].at(indices)})')
+        elif opcode in {'arith.maxnumf', 'arith.minnumf'}:
+            function = 'fmaxf' if opcode == 'arith.maxnumf' else 'fminf'
+            result = Value(args[0].type, lambda indices:
+                           f'{function}({args[0].at(indices)},{args[1].at(indices)})')
+        elif opcode in {'arith.minsi', 'arith.maxsi'}:
+            relation = '<' if opcode == 'arith.minsi' else '>'
+            result = Value(args[0].type, lambda indices:
+                f'({args[0].at(indices)} {relation} {args[1].at(indices)} ? {args[0].at(indices)} : {args[1].at(indices)})')
+        elif opcode in {'math.exp', 'math.exp2'}:
+            function = 'expf' if opcode == 'math.exp' else 'exp2f'
+            if opcode == 'math.exp' and self.enable_fast_math: function = 'vortex_exp'
+            # libm is expensive on RV32; consumers must share each exponential.
+            result = self.materialize(name, args[0].type,
+                                      lambda indices: f'{function}({args[0].at(indices)})')
         elif opcode == 'tt.dot':
             a, b, c = args[:3]
             m, k = a.type.shape
@@ -233,7 +293,7 @@ class Lowerer:
             if self.enable_wgmma:
                 result = self.tensor_dot(name, a, b, c)
             else:
-                result = self.allocate(name, c.type)
+                result = self.dot_result(name, c)
                 self.emit(f'for (uint32_t i=tid; i<{m*n}; i+=nt) {{')
                 indices = (f'(i/{n})', f'(i%{n})')
                 self.emit(f'  float acc = {c.at(indices)};')
@@ -242,11 +302,17 @@ class Lowerer:
                 self.emit(f'  {result.at(indices)} = acc;')
                 self.emit('}')
                 self.emit('__syncthreads();')
+            self.release_dot_inputs(operands[:2], [a, b])
         elif opcode == 'tt.return':
             self.emit('return;')
         else:
             raise NotImplementedError(f'unsupported TTIR operation: {text}')
         if result is not None:
+            if (self.reuse_local_buffers and opcode in {'arith.addf', 'arith.subf', 'arith.mulf', 'arith.divf'}
+                    and len(self.uses.get(name, [])) == 1):
+                candidates = [arg.pointwise for arg in args
+                              if arg.type == result.type and arg.pointwise is not None]
+                if len(candidates) == 1: result.pointwise = candidates[0]
             self.attach_pattern(opcode, text, args, result)
             self.values[name] = result
 
@@ -333,9 +399,14 @@ class Lowerer:
         if (self.num_warps != 4 or m % 16 or n % 8 or k % 8
                 or a.type.element != 'f16' or b.type.element != 'f16' or c.type.element != 'f32'):
             raise NotImplementedError('WGMMA requires four warps, FP16/FP32 and M%16=N%8=K%8=0')
-        if not a.typed: a = self.materialize(name+'_a', a.type, a.at)
-        if not b.typed: b = self.materialize(name+'_b', b.type, b.at)
-        result = self.allocate(name, c.type)
+        temporaries = []
+        if not a.typed:
+            a = self.materialize(name+'_a', a.type, a.at)
+            temporaries.append(a)
+        if not b.typed:
+            b = self.materialize(name+'_b', b.type, b.at)
+            temporaries.append(b)
+        result = self.dot_result(name, c)
         direct_b = b.layout == 'block_major' and n == 8
         staging = b if direct_b else self.allocate(name+'_bstage', Type('f16', (8, 8)))
         self.tensor_call_sites += 1
@@ -369,6 +440,9 @@ class Lowerer:
         self.emit('}}')
         self.emit('}')
         self.emit('__syncthreads();')
+        if self.reuse_local_buffers:
+            for temporary in temporaries+([] if direct_b else [staging]):
+                temporary.buffer.free = True
         return result
 
     def copy_value(self, destination, source):
@@ -404,18 +478,29 @@ class Lowerer:
         self.uniform_symbols[atom] = induction_symbol
         lower_literal = outer[lower].expression(())
         if re.fullmatch(r'\d+', lower_literal): self.nonnegative_symbols.add(atom)
-        for (argument, _), value in zip(pairs, carried): self.values[argument] = value
+        for (argument, _), value in zip(pairs, carried):
+            self.values[argument] = value
+            if value.buffer is not None:
+                value.buffer.carry = True
+                if len(self.uses.get(argument, [])) == 1: value.pointwise = value.buffer
         self.emit(f'for (int32_t {induction_symbol}={outer[lower].at(())}; {induction_symbol}<{outer[upper].at(())}; {induction_symbol}+={step_value}) {{')
         if not body[-1].startswith('scf.yield'):
             raise ValueError('expected loop yield terminator')
+        self.loop_depth += 1
         self.lower_block(body[:-1])
         yielded = re.findall(r'%[A-Za-z0-9_]+(?:#\d+)?', body[-1])
         if len(yielded) != len(carried): raise ValueError('loop yield arity mismatch')
         temporaries = []
         for i, operand in enumerate(yielded):
             value = self.values[operand]
-            temporaries.append(self.materialize(result_name+f'_yield{i}', value.type, value.at))
-        for destination, source in zip(carried, temporaries): self.copy_value(destination, source)
+            if self.reuse_local_buffers and value.buffer is not None and value.buffer is carried[i].buffer:
+                temporaries.append(value)
+            else:
+                temporaries.append(self.materialize(result_name+f'_yield{i}', value.type, value.at))
+        for destination, source in zip(carried, temporaries):
+            if destination.buffer is None or destination.buffer is not source.buffer:
+                self.copy_value(destination, source)
+        self.loop_depth -= 1
         self.emit('}')
         self.values = outer
         if len(carried) == 1: self.values[result_name] = carried[0]
@@ -427,22 +512,71 @@ class Lowerer:
         i = 0
         while i < len(lines):
             line = lines[i]
-            if ' = scf.for ' in line:
+            if ' = scf.for ' in line or ' = "tt.reduce"' in line:
                 depth, end = 1, i+1
                 while depth:
                     if end >= len(lines): raise ValueError('unterminated loop')
                     depth += lines[end].count('{')-lines[end].count('}')
                     end += 1
-                self.lower_for(line, lines[i+1:end-1])
+                if ' = scf.for ' in line:
+                    self.lower_for(line, lines[i+1:end-1])
+                else:
+                    self.lower_reduce(lines[i:end])
                 i = end
             else:
                 self.operation(line)
                 i += 1
 
+    def lower_reduce(self, lines):
+        name, header = lines[0].split(' = ', 1)
+        operand = re.search(r'"tt.reduce"\((%\w+)\)', header)[1]
+        source = self.values[operand]
+        axis = int(re.search(r'axis = (\d+)', header)[1])
+        ty = Type.parse(lines[-1].rsplit(' -> ', 1)[1])
+        if source.type.element != 'f32' or not 0 <= axis < len(source.type.shape):
+            raise NotImplementedError('reduction requires an FP32 tensor and a valid axis')
+        shape = source.type.shape[:axis]+source.type.shape[axis+1:]
+        if ty != Type('f32', shape) or len(lines) != 5:
+            raise NotImplementedError('expected a single binary FP32 reducer')
+        parameters = re.findall(r'(%\w+):', lines[1])
+        combine = re.fullmatch(r'(%\w+) = arith\.(addf|maxnumf) (%\w+), (%\w+) : f32', lines[2])
+        if (not combine or list(combine.groups()[2:]) != parameters
+                or lines[3] != f'tt.reduce.return {combine[1]} : f32'):
+            raise NotImplementedError('only sum and maxnum FP32 reducers are supported')
+        result = self.allocate(name, ty)
+        coords = self.coordinates('i', shape)
+        initial = coords[:axis]+('0',)+coords[axis:]
+        inner = coords[:axis]+('j',)+coords[axis:]
+        self.emit(f'for (uint32_t i=tid; i<{math.prod(shape)}; i+=nt) {{')
+        self.emit(f'  float reduced = {source.at(initial)};')
+        self.emit(f'  for (uint32_t j=1; j<{source.type.shape[axis]}; ++j) {{')
+        value = source.at(inner)
+        expression = f'reduced+{value}' if combine[2] == 'addf' else f'fmaxf(reduced,{value})'
+        self.emit(f'    reduced = {expression};')
+        self.emit('  }')
+        self.emit(f'  {result.at(coords)} = reduced;')
+        self.emit('}')
+        self.emit('__syncthreads();')
+        self.values[name] = result
+
+    @staticmethod
+    def strip_locations(text):
+        # Region arguments can carry nested callsite locations.
+        while match := re.search(r'\bloc\(', text):
+            depth, end, quoted = 1, match.end(), False
+            while depth:
+                char = text[end]
+                if char == '"' and text[end-1] != '\\': quoted = not quoted
+                if not quoted:
+                    depth += (char == '(')-(char == ')')
+                end += 1
+            text = text[:match.start()]+text[end:]
+        return text
+
     def lower(self):
         # The version-pinned printer emits single-line locations and operations.
         text = '\n'.join(line for line in self.text.splitlines() if not line.lstrip().startswith('#loc'))
-        text = re.sub(r' loc\([^()]*\)', '', text)
+        text = self.strip_locations(text)
         match = re.search(r'tt.func (?:public )?@([A-Za-z0-9_]+)\(([^\n]*)\).*?\{\n', text)
         if not match: raise ValueError('expected one public TTIR function')
         function, arguments = match[1], split_top(match[2])
@@ -476,7 +610,9 @@ class Lowerer:
             if depth == 0: break
             if line: body_lines.append(line)
         for line in body_lines:
+            if line.startswith('^'): continue
             operation = line.split(' = ', 1)[1] if line.startswith('%') and ' = ' in line else line
+            if operation.startswith('scf.for '): operation = re.sub(r'%\w+ = ', '', operation)
             opcode = operation.split(' ', 1)[0]
             for index, operand in enumerate(re.findall(r'%[A-Za-z0-9_]+(?:#\d+)?', operation)):
                 self.uses.setdefault(operand, []).append((opcode, index))
@@ -493,10 +629,12 @@ class Lowerer:
         helpers = '''#include <vx_spawn2.h>
 #include <stdint.h>
 #include <stddef.h>
+#include <math.h>
 '''
         if self.tensor_call_sites: helpers += '#include <vx_tensor.h>\n'
         if self.dxa_descriptors: helpers += '#include <vx_dxa.h>\n#include <vx_barrier.h>\n'
         body = '\n'.join(self.lines)
+        if 'vortex_exp(' in body: helpers += '#include "fp32_math.h"\n'
         if 'float_bits(' in body:
             helpers += 'static inline float float_bits(uint32_t x) { union { uint32_t u; float f; } v; v.u=x; return v.f; }\n'
         if 'half_bits(' in body:
