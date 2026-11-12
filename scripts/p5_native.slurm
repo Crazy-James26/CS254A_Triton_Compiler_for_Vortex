@@ -15,6 +15,7 @@ set -euo pipefail
 project=/home/jameszhang23/CS254/Triton_2_Vortex_Compiler
 source "$project/scripts/compute_env.sh"
 export MAKEFLAGS="-j${SLURM_CPUS_PER_TASK}"
+export PYTHONPATH="$project${PYTHONPATH:+:$PYTHONPATH}"
 work=/scratch/jameszhang23/Triton_2_Vortex_Compiler/p5-${SLURM_JOB_ID}
 mkdir -p "$work/tmp"
 export TMPDIR="$work/tmp"

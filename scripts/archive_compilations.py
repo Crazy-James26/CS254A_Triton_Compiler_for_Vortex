@@ -20,10 +20,10 @@ def main():
         parser.error('archive compute scratch from its own node')
     project = Path(__file__).resolve().parents[1]
     scratch = Path('/scratch/jameszhang23/Triton_2_Vortex_Compiler')
-    active = set(subprocess.check_output(['squeue', '-h', '-u', str(os.getuid()), '-o', '%i'], text=True).split())
+    active = set(subprocess.check_output(['squeue', '-r', '-h', '-u', str(os.getuid()), '-o', '%A'], text=True).split())
     records = []
     for directory in sorted(scratch.glob(args.phase.lower()+'-*')):
-        match = re.fullmatch(args.phase.lower()+r'-(\d+)', directory.name)
+        match = re.fullmatch(args.phase.lower()+r'-(?:sweep-)?(\d+)', directory.name)
         if not match or match[1] in active or directory.is_symlink(): continue
         destination = project/'experiments/runs'/args.phase/('archive-'+directory.name)
         for name in ['compile', 'triton-cache']:

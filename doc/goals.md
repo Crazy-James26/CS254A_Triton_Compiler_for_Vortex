@@ -11,8 +11,8 @@ NOT_STARTED, IN_PROGRESS, COMPLETE. COMPLETE requires linked acceptance evidence
 | P2 | Implement actual Triton-source compilation and execution on Vortex. | copy, vector_add, elementwise, masked memory, and small SIMT GEMM pass; preserve TTIR/TTGIR where used, LLVM IR, assembly, binary; validate grid, indexing, ABI and runtime. No substitution with handwritten kernels. | COMPLETE |
 | P3 | Lower tl.dot to WGMMA with correct operand/accumulator layouts. | GEMM 64/128/256 pass; all six main sizes and boundary cases receive explicit status; binary/counters prove WGMMA execution; preserve layout analysis and gemm_t1.csv. | COMPLETE |
 | P4 | Add eligible DXA staging and correct synchronization. | Multiple shapes pass without deadlock or premature buffer reuse; descriptors/barriers documented; T1/T2 cycles compared under identical settings; record a synchronization/debugging failure and its repair if encountered. T3 pipelining is an enhancement. | COMPLETE |
-| P5 | Support causal multihead attention, progressing to tiled fused/streaming execution. | All 10 cases (B=1,H=8,S=64–1024,D=64/128) run automatically with explicit status; supported cases pass numerical checks; target all 10 passing; record algorithm/layout/precision and t0/t2 results. | IN_PROGRESS |
-| P6 | Complete reproducible correctness, performance, ablations and course report. | All 16 main shapes have results/reasons; raw JSONL regenerates summaries/figures; compare matched precision/configuration using timed device cycles; separate host/compile time; conclusions cite experiments and counter availability. | NOT_STARTED |
+| P5 | Support causal multihead attention, progressing to tiled fused/streaming execution. | All 10 cases (B=1,H=8,S=64–1024,D=64/128) run automatically with explicit status; supported cases pass numerical checks; target all 10 passing; record algorithm/layout/precision and t0/t2 results. | COMPLETE |
+| P6 | Complete reproducible correctness, performance, ablations and course report. | All 16 main shapes have results/reasons; raw JSONL regenerates summaries/figures; compare matched precision/configuration using timed device cycles; separate host/compile time; conclusions cite experiments and counter availability. | IN_PROGRESS |
 
 ## Execution order
 
@@ -38,4 +38,8 @@ each phase's separate objective and gate without creating competing active goals
   rectangles, with explicit 512/1024/2048 timeouts. T1 CSV and tensor proof retained.
 - P4 gate passed: 645125 passed 12 isolated checks; 645140 passed all nine runs,
   including four matched T1/T2 shape pairs and 256³ T2. See P4_dxa.md.
-- P5: streaming attention begins. P6: not started.
+- P5 gate passed: 645570 produced all ten T0/T2/native statuses and four matched
+  attention pairs. T2 passes S=64/128 at both D values; six larger cases timed
+  out in bounded probes. The target of ten numerical passes is not yet met.
+  See P5_attention.md and attention_t0.csv / attention_t2.csv.
+- P6: extend selected deadlines, repeat key measurements and generate the report.

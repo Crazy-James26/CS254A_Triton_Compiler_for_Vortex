@@ -373,3 +373,23 @@ configurations. S=17/H=2/D=128 drops from 12660590 (split32/libm) to 3438539
 (full/libm) to 1103375 cycles (full/FP32 exp). The initial math invocation 645537
 incorrectly collected imported device tests together and hit the lifetime guard;
 repair test imports/selection, retaining its failures. See P5_attention.md.
+
+## IR-016 — Frozen ten-case attention sweeps
+
+Commit 9bf4f0f freezes the implementation for T2 array 645551 and T0 array
+645552. Both S=64 T2 dimensions pass: 9150347 / 14848064 cycles, with max
+absolute errors below 6.11e-5. Native build 645553 succeeded; its subsequent
+unit discovery lacked the project import path from scratch. 645557 repaired
+the invocation and passed all ten reference/runner tests; 645558 runs the
+matched native tensor cases. No backend or benchmark source changes during
+these sweeps. The cleanup script now uses squeue's numeric %A (not array display
+%i) to protect every active array task and also handles retired phase-sweep dirs.
+
+## IR-017 — P5 explicit-status gate passed
+
+645570 regenerated all ten T0/T2/native attention statuses and four matched
+passing pairs. T2 passes S=64/128 at both D=64/128; six large probes time out.
+T0 passes S=64/D=64 at 148339878 cycles. Native/T2 speedups are 1.899/1.261×
+at S=64 and 2.007/1.352× at S=128. Numerical verification of all ten remains an
+unmet target, stated explicitly. P5 COMPLETE under its specified status gate;
+P6 will extend selected deadlines and finish reproducible evaluation/reporting.

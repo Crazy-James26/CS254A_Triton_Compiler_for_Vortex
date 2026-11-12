@@ -80,6 +80,16 @@ class Streaming(unittest.TestCase):
         self.full_output_tile = True
         self.run_attention(17, 128, 2)
 
+    def test_11_zero_scores_and_values(self):
+        self.options = dict(enable_wgmma=True, enable_dxa=True, reuse_local_buffers=True, enable_fast_math=True)
+        self.full_output_tile = True
+        self.run_attention(17, 128, 2, 'zeros')
+
+    def test_12_uniform_causal_average(self):
+        self.options = dict(enable_wgmma=True, enable_dxa=True, reuse_local_buffers=True, enable_fast_math=True)
+        self.full_output_tile = True
+        self.run_attention(17, 128, 2, 'constant')
+
 
 if __name__ == '__main__':
     unittest.main()

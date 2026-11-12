@@ -1,6 +1,7 @@
 # P5 — Streaming causal attention
 
-Status: IN_PROGRESS. Ten-case sweeps are next; small device checks pass.
+Status: COMPLETE under the explicit-status gate. Ten numerical passes remain
+an unmet target: six larger T2 cases timed out and are not called verified.
 
 ## Implemented
 
@@ -59,10 +60,36 @@ test selection were repaired in 645545. Failed raw records remain available.
 
 ## Evaluation and limits
 
-Fixed ten-case T0/T2 sweeps pending. Native unfused tensor attention uses FP16
+Frozen implementation commit: 9bf4f0f. Fixed ten-case T2 array 645551 and T0
+array 645552 completed; native tensor array 645558 supplies matched-input
+comparisons. S=64/D=64 and S=64/D=128 T2 have passed at 9150347 and 14848064
+cycles, max absolute errors 6.107e-5 and 5.964e-5, respectively. Longer cases
+received explicit TIMEOUT records. Ten reference/runner tests passed in 645557, including rejection
+of functional speedup comparisons. Native build 645553 succeeded, but its
+unit-test invocation lacked PYTHONPATH from scratch; 645557 fixes the invocation.
+
+Native unfused tensor attention uses FP16
 normalized probabilities; streaming uses FP16 unnormalized block probabilities
 with FP32 online rescaling. Both are checked against the independent CPU result;
 report this rounding-location difference in any comparison. Functional runtime
 645470 passes native tensor/DXA, but its counters are not timed device cycles.
 The runner checks the selected runtime mode, records functional steps separately,
 and refuses speedups from functional results.
+
+The full D=128 tile leaves only 192 local bytes free. Its 16192-byte footprint
+limits the 16 KB core to at most one such CTA, or four resident warps out of 16;
+this is a resource bound, not a measured occupancy counter. D=64 uses 9024 bytes
+and also exceeds the two-CTA capacity threshold. Together with serial DXA and
+software K/B packing, these are concrete remaining bottlenecks. Collected counts
+do not measure tensor utilization or DMA/compute overlap.
+
+Zero-input and constant-probability full D=128 cases passed in 645579. During
+that run, retired scratch was checksum-archived while numeric array job IDs
+protected all six active benchmark tasks. No active data or reusable environment
+was removed.
+
+Summary job 645570 verified all ten statuses for each implementation. T0 has one
+PASS and nine TIMEOUT; T2 and native tensor each have four PASS and six TIMEOUT.
+The four matched speedups (native/Triton) are 1.899× / 1.261× at S=64, D=64/128,
+and 2.007× / 1.352× at S=128. CSVs retain all ten rows and null missing cycles.
+P6 will extend selected cases; P5 does not claim the timed-out shapes are correct.
