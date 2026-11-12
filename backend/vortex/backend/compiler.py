@@ -37,6 +37,7 @@ class VortexOptions:
     pack_dot_b: bool = False
     direct_b_views: bool = False
     relax_readonly_sync: bool = False
+    wgmma_nrc: int = 8
 
     def hash(self):
         return hashlib.sha256(json.dumps(asdict(self), sort_keys=True).encode()).hexdigest()
@@ -73,6 +74,8 @@ class VortexBackend(BaseBackend):
             raise ValueError('two-stage scheduling requires DXA and local buffer reuse')
         if result.pack_dot_b and not result.enable_wgmma:
             raise ValueError('B packing requires the tensor path')
+        if result.wgmma_nrc not in {8, 16}:
+            raise ValueError('supported WGMMA accumulator register counts are 8 and 16')
         return result
 
     def pack_metadata(self, metadata):
@@ -102,7 +105,7 @@ class VortexBackend(BaseBackend):
         lowering = Lowerer(str(module), options.num_warps, options.enable_wgmma,
                            options.enable_dxa, options.reuse_local_buffers, options.enable_fast_math,
                            options.pack_dot_b, options.num_stages,
-                           options.direct_b_views, options.relax_readonly_sync)
+                           options.direct_b_views, options.relax_readonly_sync, options.wgmma_nrc)
         source = lowering.lower()
         metadata.update(lowering.metadata)
         return source

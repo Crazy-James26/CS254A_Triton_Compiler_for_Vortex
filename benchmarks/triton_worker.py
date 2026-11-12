@@ -37,6 +37,7 @@ def main():
     parser.add_argument('--attention-layout', choices=['legacy', 'k_major'], default='legacy')
     parser.add_argument('--attention-bn', type=int, default=8)
     parser.add_argument('--attention-bo', type=int, default=0)
+    parser.add_argument('--wgmma-nrc', type=int, choices=[8, 16], default=8)
     args = parser.parse_args()
     case = json.loads(args.case_json.read_text())
     workload, shape = case['workload'], case['shape']
@@ -75,7 +76,7 @@ def main():
                    enable_dxa=args.implementation in {'triton_t2', 'triton_t3'},
                    num_stages=2 if args.implementation == 'triton_t3' else 1,
                    reuse_local_buffers=args.reuse_local_buffers or args.implementation == 'triton_t3', pack_dot_b=args.pack_dot_b,
-                   direct_b_views=args.direct_b_views, relax_readonly_sync=args.relax_readonly_sync)
+                   direct_b_views=args.direct_b_views, relax_readonly_sync=args.relax_readonly_sync, wgmma_nrc=args.wgmma_nrc)
     if workload == 'attention':
         options.update(reuse_local_buffers=args.attention_config != 'split32' or args.implementation == 'triton_t3',
                        enable_fast_math=args.attention_config == 'full_fast')
@@ -105,6 +106,10 @@ def main():
         encoded = wgmma_instructions((args.logs/'kernel.elf').read_bytes())
         if not encoded: raise RuntimeError('T1 binary has no WGMMA instructions')
         metrics['wgmma_static_instructions'] = len(encoded)
+        metrics['wgmma_formats'] = compiled.metadata.wgmma_formats
+        expected_formats = {0 if f['nrc'] == 8 else 2 for f in compiled.metadata.wgmma_formats}
+        if {word['flags'] & 6 for word in encoded} != expected_formats:
+            raise RuntimeError('encoded accumulator widths disagree with lowering metadata')
         metrics['expected_tcu_retired_uops'] = expected_tcu
     path = args.logs/'worker_metrics.json'
     path.write_text(json.dumps(metrics, indent=2)+'\n')

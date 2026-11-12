@@ -87,7 +87,7 @@ def split_top(text, delimiter=','):
 class Lowerer:
     def __init__(self, text, num_warps=4, enable_wgmma=False, enable_dxa=False,
                  reuse_local_buffers=False, enable_fast_math=False, pack_dot_b=False,
-                 num_stages=1, direct_b_views=False, relax_readonly_sync=False):
+                 num_stages=1, direct_b_views=False, relax_readonly_sync=False, wgmma_nrc=8):
         self.text = text
         self.num_warps = num_warps
         self.values = {}
@@ -112,6 +112,8 @@ class Lowerer:
         self.pipelined_loops = []
         self.direct_b_views = direct_b_views
         self.relax_readonly_sync = relax_readonly_sync
+        self.wgmma_nrc = wgmma_nrc
+        self.wgmma_formats = []
 
     @staticmethod
     def symbol(name):
@@ -453,11 +455,13 @@ class Lowerer:
             b = self.materialize(name+'_b', b.type, b.at)
             temporaries.append(b)
         result = self.dot_result(name, c)
+        nrc = 16 if self.wgmma_nrc == 16 and n % 16 == 0 else 8
         direct_b = b.layout == 'k_major' or (b.layout == 'block_major' and n == 8)
-        staging = b if direct_b else self.allocate(name+'_bstage', Type('f16', (8, 8)))
+        staging = b if direct_b else self.allocate(name+'_bstage', Type('f16', (8, nrc)))
         self.tensor_call_sites += 1
+        self.wgmma_formats.append(dict(nrc=nrc, uops_per_warp_instruction=2*nrc))
         self.emit('{')
-        self.emit('using Tcu = vortex::tensor::wgmma_context<4, vortex::tensor::fp16, vortex::tensor::fp32, false, 8>;')
+        self.emit(f'using Tcu = vortex::tensor::wgmma_context<4, vortex::tensor::fp16, vortex::tensor::fp32, false, {nrc}>;')
         row, col = '(mi+warp*4+lane/2+(r%2)*2)', '(ni+lane%2+(r/2)*2)'
         initial = c.at((row, col))
         self.emit('const uint32_t warp=tid/4;')
@@ -465,16 +469,16 @@ class Lowerer:
         if b.layout != 'k_major':
             self.emit(f'auto bp = reinterpret_cast<uint16_t*>(&{staging.at(("0", "0"))});')
         self.emit(f'for (uint32_t mi=0; mi<{m}; mi+=16) {{')
-        self.emit(f'for (uint32_t ni=0; ni<{n}; ni+=8) {{')
+        self.emit(f'for (uint32_t ni=0; ni<{n}; ni+={nrc}) {{')
         self.emit('Tcu::fragment_acc accumulator;')
         self.emit('#pragma unroll')
-        self.emit('for (uint32_t r=0; r<8; ++r) {')
+        self.emit(f'for (uint32_t r=0; r<{nrc}; ++r) {{')
         self.emit(f'  accumulator.data[r] = {initial};')
         self.emit('}')
         self.emit(f'for (uint32_t ki=0; ki<{k}; ki+=8) {{')
         if not direct_b:
-            self.emit('for (uint32_t j=tid; j<64; j+=nt) {')
-            self.emit(f'  bp[Tcu::b_blockmajor_idx(j/8,j%8)] = *reinterpret_cast<const uint16_t*>(&{b.at(("(ki+j/8)", "(ni+j%8)"))});')
+            self.emit(f'for (uint32_t j=tid; j<{8*nrc}; j+=nt) {{')
+            self.emit(f'  bp[Tcu::b_blockmajor_idx(j/{nrc},j%{nrc})] = *reinterpret_cast<const uint16_t*>(&{b.at((f"(ki+j/{nrc})", f"(ni+j%{nrc})"))});')
             self.emit('}')
             self.emit('__syncthreads();')
         self.emit('Tcu::fragment_a fragment;')
@@ -720,7 +724,8 @@ class Lowerer:
                              shared=(self.local_bytes+15)//16*16,
                              block_threads=4*self.num_warps,
                              wgmma_call_sites=self.tensor_call_sites,
-                             wgmma_uops_per_warp_instruction=2*4*2,
+                             wgmma_uops_per_warp_instruction=(16 if all(f['nrc'] == 8 for f in self.wgmma_formats) else None),
+                             wgmma_formats=self.wgmma_formats,
                              pipelined_loops=self.pipelined_loops,
                              dxa_descriptors=self.dxa_descriptors, dxa_decisions=self.dxa_decisions)
         helpers = '''#include <vx_spawn2.h>

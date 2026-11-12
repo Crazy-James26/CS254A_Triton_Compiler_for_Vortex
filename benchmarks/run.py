@@ -75,10 +75,11 @@ def main():
     parser.add_argument('--attention-layout', choices=['legacy', 'k_major'], default='legacy')
     parser.add_argument('--attention-bn', type=int, default=8)
     parser.add_argument('--attention-bo', type=int, default=0)
+    parser.add_argument('--wgmma-nrc', type=int, choices=[8, 16], default=8)
     args = parser.parse_args()
     tuning = dict(gemm_bk=args.gemm_bk, reuse_local_buffers=args.reuse_local_buffers, pack_dot_b=args.pack_dot_b,
                   direct_b_views=args.direct_b_views, relax_readonly_sync=args.relax_readonly_sync,
-                  attention_layout=args.attention_layout, attention_bn=args.attention_bn, attention_bo=args.attention_bo)
+                  attention_layout=args.attention_layout, attention_bn=args.attention_bn, attention_bo=args.attention_bo, wgmma_nrc=args.wgmma_nrc)
     node = socket.gethostname().split('.')[0]
     if node not in {f'c0{i}' for i in range(6)}:
         parser.error('benchmark execution requires c00–c05')
@@ -181,7 +182,7 @@ def main():
                         if args.direct_b_views: command.append('--direct-b-views')
                         if args.relax_readonly_sync: command.append('--relax-readonly-sync')
                         command.extend(['--attention-layout', args.attention_layout, '--attention-bn', str(args.attention_bn),
-                                        '--attention-bo', str(args.attention_bo)])
+                                        '--attention-bo', str(args.attention_bo), '--wgmma-nrc', str(args.wgmma_nrc)])
                     else:
                         command = [str(executable), str(binary_dir/'kernel.vxbin'),
                                    str(work), str(work/'output.bin'), *map(str, dims)]
