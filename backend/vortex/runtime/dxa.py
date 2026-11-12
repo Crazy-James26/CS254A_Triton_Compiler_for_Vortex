@@ -18,7 +18,8 @@ class DxaEncoder:
         self.values = {}
         header = (source/'sw/runtime/include/dxa.h').read_text()
         self.layouts = {key: int(re.search(r'\b'+name+r'\s*=\s*(\d+)', header)[1])
-                        for key, name in [('row_major', 'RowMajor'), ('block_major', 'BlockMajor')]}
+                        for key, name in [('row_major', 'RowMajor'), ('block_major', 'BlockMajor'),
+                                          ('k_major', 'KMajor')]}
 
     def define(self, name):
         if name in self.values: return self.values[name]

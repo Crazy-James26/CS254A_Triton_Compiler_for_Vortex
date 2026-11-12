@@ -19,7 +19,7 @@ sys.path.insert(0, str(PROJECT))
 from backend.vortex.backend.driver import VortexDriver
 from backend.vortex.binary import wgmma_instructions
 from kernels.gemm import gemm
-from kernels.attention import attention
+from kernels.attention import attention, attention_transposed
 
 
 def main():
@@ -32,6 +32,11 @@ def main():
     parser.add_argument('--gemm-bk', type=int, default=16)
     parser.add_argument('--reuse-local-buffers', action='store_true')
     parser.add_argument('--pack-dot-b', action='store_true')
+    parser.add_argument('--direct-b-views', action='store_true')
+    parser.add_argument('--relax-readonly-sync', action='store_true')
+    parser.add_argument('--attention-layout', choices=['legacy', 'k_major'], default='legacy')
+    parser.add_argument('--attention-bn', type=int, default=8)
+    parser.add_argument('--attention-bo', type=int, default=0)
     args = parser.parse_args()
     case = json.loads(args.case_json.read_text())
     workload, shape = case['workload'], case['shape']
@@ -53,26 +58,26 @@ def main():
         arrays = [np.fromfile(args.work/f'{name}.bin', dtype='<f2').reshape(batch, heads, sequence, dimension)
                   for name in ['q', 'k', 'v']]
         c = np.full(arrays[0].shape, np.nan, dtype=np.float32)
-        function = attention
+        function = attention_transposed if args.attention_layout == 'k_major' else attention
         signature = dict(q='*fp16', k='*fp16', v='*fp16', output='*fp32',
                          S='constexpr', D='constexpr', HEADS='constexpr',
                          BM='constexpr', BN='constexpr', BO='constexpr')
-        output_width = 32 if args.attention_config == 'split32' else dimension
-        constants = dict(S=sequence, D=dimension, HEADS=batch*heads, BM=16, BN=8, BO=output_width)
-        tile = dict(BM=16, BN=8, BO=output_width)
+        output_width = args.attention_bo or (32 if args.attention_config == 'split32' else dimension)
+        key_width = args.attention_bn
+        constants = dict(S=sequence, D=dimension, HEADS=batch*heads, BM=16, BN=key_width, BO=output_width)
+        tile = dict(BM=16, BN=key_width, BO=output_width)
         query_tiles, output_tiles = math.ceil(sequence/16), math.ceil(dimension/output_width)
         grid, arguments = (query_tiles, batch*heads, output_tiles), [*arrays, c]
-        key_tiles = sum(math.ceil(min((i+1)*16, sequence)/8) for i in range(query_tiles))
-        expected_tcu = 64*(dimension//8+output_width//8)*batch*heads*output_tiles*key_tiles
-        expected_dxa = batch*heads*output_tiles*(query_tiles+key_tiles)
+        key_tiles = sum(math.ceil(min((i+1)*16, sequence)/key_width) for i in range(query_tiles))
+        expected_tcu = 64*((key_width//8)*(dimension//8)+(key_width//8)*(output_width//8))*batch*heads*output_tiles*key_tiles
+        expected_dxa = batch*heads*output_tiles*(query_tiles+(2 if args.attention_layout == 'k_major' else 1)*key_tiles)
     options = dict(enable_wgmma=args.implementation != 'triton_t0',
                    enable_dxa=args.implementation in {'triton_t2', 'triton_t3'},
                    num_stages=2 if args.implementation == 'triton_t3' else 1,
-                   reuse_local_buffers=args.reuse_local_buffers or args.implementation == 'triton_t3', pack_dot_b=args.pack_dot_b)
-    if args.implementation == 'triton_t3' and workload == 'attention':
-        raise NotImplementedError('attention staging is evaluated separately in R4')
+                   reuse_local_buffers=args.reuse_local_buffers or args.implementation == 'triton_t3', pack_dot_b=args.pack_dot_b,
+                   direct_b_views=args.direct_b_views, relax_readonly_sync=args.relax_readonly_sync)
     if workload == 'attention':
-        options.update(reuse_local_buffers=args.attention_config != 'split32',
+        options.update(reuse_local_buffers=args.attention_config != 'split32' or args.implementation == 'triton_t3',
                        enable_fast_math=args.attention_config == 'full_fast')
     started = time.monotonic()
     compiled = triton.compile(ASTSource(function, signature, constexprs=constants),
@@ -111,7 +116,7 @@ def main():
         raise RuntimeError(f'TCU counter disagrees with tile expansion: {metrics}')
     if not options['enable_wgmma'] and measured['tcu_retired_uops'] != 0:
         raise RuntimeError('T0 unexpectedly executed tensor instructions')
-    if options['enable_dxa'] and len(compiled.metadata.dxa_descriptors) != 2:
+    if options['enable_dxa'] and len(compiled.metadata.dxa_descriptors) != (3 if workload == 'attention' and args.attention_layout == 'k_major' else 2):
         raise RuntimeError('T2 requires the two expected proven DXA descriptors')
     expected_dxa = expected_dxa if options['enable_dxa'] else 0
     metrics['expected_dxa_transfers'] = expected_dxa

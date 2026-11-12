@@ -87,7 +87,7 @@ def split_top(text, delimiter=','):
 class Lowerer:
     def __init__(self, text, num_warps=4, enable_wgmma=False, enable_dxa=False,
                  reuse_local_buffers=False, enable_fast_math=False, pack_dot_b=False,
-                 num_stages=1):
+                 num_stages=1, direct_b_views=False, relax_readonly_sync=False):
         self.text = text
         self.num_warps = num_warps
         self.values = {}
@@ -110,6 +110,8 @@ class Lowerer:
         self.num_stages = num_stages
         self.pipeline = None
         self.pipelined_loops = []
+        self.direct_b_views = direct_b_views
+        self.relax_readonly_sync = relax_readonly_sync
 
     @staticmethod
     def symbol(name):
@@ -230,6 +232,9 @@ class Lowerer:
             else:
                 order = tuple(map(int, re.search(r'order = array<i32: ([^>]+)>', text)[1].split(',')))
                 result = Value(ty, lambda indices: source.at(tuple(indices[order.index(i)] for i in range(len(order)))))
+                if (self.direct_b_views and order == (1, 0) and source.typed
+                        and source.layout == 'row_major'):
+                    result.typed, result.buffer, result.layout = True, source.buffer, 'k_major'
         elif opcode == 'tt.addptr':
             result = Value(args[0].type, lambda indices: f'({args[0].at(indices)}+{args[1].at(indices)})')
         elif opcode == 'tt.load':
@@ -393,11 +398,17 @@ class Lowerer:
         slot = len(self.dxa_descriptors)
         if slot >= 16: raise NotImplementedError('DXA descriptor slots exhausted')
         block_major = self.uses.get(name) == [('tt.dot', 1)] and ty.shape[1] == 8
+        k_major = (self.direct_b_views and self.uses.get(name) == [('tt.dot', 1)]
+                   and ty.shape[1] > 8 and ty.shape[1] % 8 == 0)
         descriptor = dict(slot=slot, **proof, tile=list(ty.shape), element_bytes=2,
-                          layout='block_major' if block_major else 'row_major',
+                          layout='k_major' if k_major else ('block_major' if block_major else 'row_major'),
                           row_coordinate=row_cpp, column_coordinate=column_cpp)
         self.dxa_descriptors.append(descriptor)
         decision.update(eligible=True, slot=slot, layout=descriptor['layout'])
+        def local_index(indices):
+            if k_major:
+                return self.flat_index(indices[::-1], ty.shape[::-1])
+            return self.flat_index(indices, ty.shape)
         if self.pipeline is not None:
             # A pending next-iteration DMA must never share storage with current
             # intermediates, even when the current dot was its final SSA use.
@@ -406,7 +417,7 @@ class Lowerer:
             symbol = self.symbol(name)
             context = self.pipeline
             bank = f'((({context["index"]}-{context["lower"]})/{context["step"]})&1)'
-            value = Value(ty, lambda indices: f'{symbol}[{bank}*{math.prod(ty.shape)}+{self.flat_index(indices,ty.shape)}]',
+            value = Value(ty, lambda indices: f'{symbol}[{bank}*{math.prod(ty.shape)}+{local_index(indices)}]',
                           typed=True, buffer=backing.buffer)
             context['loads'].append(dict(slot=slot, offset=backing.buffer.offset,
                                          elements=math.prod(ty.shape), row=row_cpp,
@@ -414,6 +425,9 @@ class Lowerer:
             value.layout = descriptor['layout']
             return value
         value = self.allocate(name, ty)
+        if k_major:
+            symbol = self.symbol(name)
+            value.expression = lambda indices: f'{symbol}[{local_index(indices)}]'
         value.layout = descriptor['layout']
         self.emit('{')
         self.emit('vortex::barrier ready(1);')
@@ -439,7 +453,7 @@ class Lowerer:
             b = self.materialize(name+'_b', b.type, b.at)
             temporaries.append(b)
         result = self.dot_result(name, c)
-        direct_b = b.layout == 'block_major' and n == 8
+        direct_b = b.layout == 'k_major' or (b.layout == 'block_major' and n == 8)
         staging = b if direct_b else self.allocate(name+'_bstage', Type('f16', (8, 8)))
         self.tensor_call_sites += 1
         self.emit('{')
@@ -448,7 +462,8 @@ class Lowerer:
         initial = c.at((row, col))
         self.emit('const uint32_t warp=tid/4;')
         if 'lane' in initial: self.emit('const uint32_t lane=vx_thread_id();')
-        self.emit(f'auto bp = reinterpret_cast<uint16_t*>(&{staging.at(("0", "0"))});')
+        if b.layout != 'k_major':
+            self.emit(f'auto bp = reinterpret_cast<uint16_t*>(&{staging.at(("0", "0"))});')
         self.emit(f'for (uint32_t mi=0; mi<{m}; mi+=16) {{')
         self.emit(f'for (uint32_t ni=0; ni<{n}; ni+=8) {{')
         self.emit('Tcu::fragment_acc accumulator;')
@@ -464,9 +479,15 @@ class Lowerer:
             self.emit('__syncthreads();')
         self.emit('Tcu::fragment_a fragment;')
         self.emit(f'Tcu::load_matrix_sync(fragment, &{a.at(("(mi+warp*4)", "ki"))}, {k});')
-        self.emit('auto descriptor = vortex::tensor::vx_make_smem_desc('+('bp+ki*8' if direct_b else 'bp')+',0);')
+        if b.layout == 'k_major':
+            self.emit(f'auto descriptor = vortex::tensor::vx_make_smem_desc(&{b.at(("ki", "ni"))},{k*2});')
+        else:
+            self.emit('auto descriptor = vortex::tensor::vx_make_smem_desc('+('bp+ki*8' if direct_b else 'bp')+',0);')
         self.emit('Tcu::wgmma_sync(accumulator,fragment,descriptor,accumulator);')
-        self.emit('__syncthreads();')
+        # The pinned K-major TCU refill key omits the live descriptor address.
+        # Keep warps aligned across descriptor changes on that path.
+        if not (self.relax_readonly_sync and b.layout == 'block_major' and direct_b):
+            self.emit('__syncthreads();')
         self.emit('}')
         self.emit(f'Tcu::store_matrix_sync(&{result.at(("(mi+warp*4)", "ni"))},accumulator,{n});')
         self.emit('}}')
@@ -542,7 +563,8 @@ class Lowerer:
                 self.copy_value(destination, source)
         self.loop_depth -= 1
         if self.pipeline is not None and self.pipeline['loads']:
-            self.emit('__syncthreads();')
+            if not self.relax_readonly_sync or self.lines[-1] != '  __syncthreads();':
+                self.emit('__syncthreads();')
         self.emit('}')
         if self.pipeline is not None and self.pipeline['loads']:
             context = self.pipeline

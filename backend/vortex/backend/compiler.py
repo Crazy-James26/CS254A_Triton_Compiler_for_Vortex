@@ -35,6 +35,8 @@ class VortexOptions:
     reuse_local_buffers: bool = False
     enable_fast_math: bool = False
     pack_dot_b: bool = False
+    direct_b_views: bool = False
+    relax_readonly_sync: bool = False
 
     def hash(self):
         return hashlib.sha256(json.dumps(asdict(self), sort_keys=True).encode()).hexdigest()
@@ -99,7 +101,8 @@ class VortexBackend(BaseBackend):
     def make_cpp(module, metadata, options):
         lowering = Lowerer(str(module), options.num_warps, options.enable_wgmma,
                            options.enable_dxa, options.reuse_local_buffers, options.enable_fast_math,
-                           options.pack_dot_b, options.num_stages)
+                           options.pack_dot_b, options.num_stages,
+                           options.direct_b_views, options.relax_readonly_sync)
         source = lowering.lower()
         metadata.update(lowering.metadata)
         return source

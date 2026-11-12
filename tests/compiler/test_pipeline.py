@@ -1,4 +1,5 @@
 from pathlib import Path
+import os
 import sys
 import unittest
 import numpy as np
@@ -28,9 +29,11 @@ def bounded_gemm(a, b, c, M, N, K, steps, BM: tl.constexpr, BN: tl.constexpr, BK
 
 
 class Pipeline(unittest.TestCase):
-    phase = 'R3'
+    phase = os.environ.get('TRITON_OPT_PHASE', 'R3')
     implementation = 'triton_t3'
-    options = dict(enable_wgmma=True, enable_dxa=True, reuse_local_buffers=True, num_stages=2)
+    options = dict(enable_wgmma=True, enable_dxa=True, reuse_local_buffers=True, num_stages=2,
+                   direct_b_views=os.environ.get('TRITON_OPT_RELAX') == '1',
+                   relax_readonly_sync=os.environ.get('TRITON_OPT_RELAX') == '1')
     compile_and_run = baseline.EndToEnd.compile_and_run
 
     def run_shape(self, m, n, k, steps=100):

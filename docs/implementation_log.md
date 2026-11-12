@@ -458,3 +458,13 @@ fixed parents=True and reran. T3 uses two reserved banks per affine load,
 prologue, guarded prefetch, transaction barrier and reader-completion barrier.
 Nested loops/global stores are rejected. T3 is slower than matched T2 at tested
 depths; R4 targets excess readonly synchronization and attention layout.
+
+## OPT-R4 — Readonly synchronization and K-major attention
+
+67 passing checks/runs; two retained initial SimX aborts. Added typed transpose
+views, strided K-major WGMMA and DXA KMajor V layout. Restored K-major microtile
+synchronization after buffer-miss failures; all ten layout checks then passed.
+Block-major barrier elision has mixed results: T3 BK64 256³ improves 5.2%, while
+best T2 remains R2's conservative setting. S128D128 T2 falls from 50.45M to
+21.78M cycles. T3 D128 must split output and repeats QK/softmax. R5 will test
+NRC16, select using S128, and complete large CPU-verified runs in parallel.

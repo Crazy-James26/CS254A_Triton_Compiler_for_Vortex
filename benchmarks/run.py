@@ -70,8 +70,15 @@ def main():
     parser.add_argument('--gemm-bk', type=int, default=16)
     parser.add_argument('--reuse-local-buffers', action='store_true')
     parser.add_argument('--pack-dot-b', action='store_true')
+    parser.add_argument('--direct-b-views', action='store_true')
+    parser.add_argument('--relax-readonly-sync', action='store_true')
+    parser.add_argument('--attention-layout', choices=['legacy', 'k_major'], default='legacy')
+    parser.add_argument('--attention-bn', type=int, default=8)
+    parser.add_argument('--attention-bo', type=int, default=0)
     args = parser.parse_args()
-    tuning = dict(gemm_bk=args.gemm_bk, reuse_local_buffers=args.reuse_local_buffers, pack_dot_b=args.pack_dot_b)
+    tuning = dict(gemm_bk=args.gemm_bk, reuse_local_buffers=args.reuse_local_buffers, pack_dot_b=args.pack_dot_b,
+                  direct_b_views=args.direct_b_views, relax_readonly_sync=args.relax_readonly_sync,
+                  attention_layout=args.attention_layout, attention_bn=args.attention_bn, attention_bo=args.attention_bo)
     node = socket.gethostname().split('.')[0]
     if node not in {f'c0{i}' for i in range(6)}:
         parser.error('benchmark execution requires c00–c05')
@@ -171,6 +178,10 @@ def main():
                                    '--attention-config', args.attention_config, '--gemm-bk', str(args.gemm_bk)]
                         if args.reuse_local_buffers: command.append('--reuse-local-buffers')
                         if args.pack_dot_b: command.append('--pack-dot-b')
+                        if args.direct_b_views: command.append('--direct-b-views')
+                        if args.relax_readonly_sync: command.append('--relax-readonly-sync')
+                        command.extend(['--attention-layout', args.attention_layout, '--attention-bn', str(args.attention_bn),
+                                        '--attention-bo', str(args.attention_bo)])
                     else:
                         command = [str(executable), str(binary_dir/'kernel.vxbin'),
                                    str(work), str(work/'output.bin'), *map(str, dims)]
