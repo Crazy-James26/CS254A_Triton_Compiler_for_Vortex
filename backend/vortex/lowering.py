@@ -3,6 +3,7 @@
 from dataclasses import dataclass
 import math
 import re
+from backend.vortex.affine import Poly, Address, Less, All, rectangular
 
 
 @dataclass(frozen=True)
@@ -51,6 +52,8 @@ class Value:
     type: Type
     expression: object
     typed: bool = False
+    pattern: object = None
+    layout: str = 'row_major'
 
     def at(self, indices):
         expression = self.expression(tuple(indices))
@@ -71,7 +74,7 @@ def split_top(text, delimiter=','):
 
 
 class Lowerer:
-    def __init__(self, text, num_warps=4, enable_wgmma=False):
+    def __init__(self, text, num_warps=4, enable_wgmma=False, enable_dxa=False):
         self.text = text
         self.num_warps = num_warps
         self.values = {}
@@ -80,6 +83,12 @@ class Lowerer:
         self.metadata = {}
         self.enable_wgmma = enable_wgmma
         self.tensor_call_sites = 0
+        self.enable_dxa = enable_dxa
+        self.dxa_descriptors = []
+        self.dxa_decisions = []
+        self.uniform_symbols = {f'p{axis}': f'blockIdx.{axis}' for axis in 'xyz'}
+        self.nonnegative_symbols = set(self.uniform_symbols)
+        self.uses = {}
 
     @staticmethod
     def symbol(name):
@@ -175,9 +184,11 @@ class Lowerer:
         elif opcode == 'tt.load':
             pointer = args[0]
             ty = Type(pointer.type.pointee, pointer.type.shape)
-            result = self.materialize(name, ty, lambda indices:
-                f'({args[1].at(indices)} ? *({pointer.at(indices)}) : {args[2].at(indices) if len(args)>2 else "0"})'
-                if len(args)>1 else f'*({pointer.at(indices)})')
+            result = self.dxa_load(name, ty, args) if self.enable_dxa else None
+            if result is None:
+                result = self.materialize(name, ty, lambda indices:
+                    f'({args[1].at(indices)} ? *({pointer.at(indices)}) : {args[2].at(indices) if len(args)>2 else "0"})'
+                    if len(args)>1 else f'*({pointer.at(indices)})')
         elif opcode == 'tt.store':
             pointer, data = args[:2]
             coords = self.coordinates('i', pointer.type.shape)
@@ -236,7 +247,85 @@ class Lowerer:
         else:
             raise NotImplementedError(f'unsupported TTIR operation: {text}')
         if result is not None:
+            self.attach_pattern(opcode, text, args, result)
             self.values[name] = result
+
+    def attach_pattern(self, opcode, text, args, result):
+        if opcode == 'arith.constant':
+            raw = result.expression(()).rstrip('f')
+            if re.fullmatch(r'-?\d+', raw):
+                result.pattern = lambda indices, n=int(raw): Poly.constant(n)
+            elif re.fullmatch(r'[-+0-9.eE]+', raw) and float(raw) == 0:
+                result.pattern = lambda indices: Poly.constant(0)
+        elif opcode == 'tt.get_program_id':
+            axis = re.search(r'tt.get_program_id ([xyz])', text)[1]
+            result.pattern = lambda indices, a=axis: Poly.variable('p'+a)
+        elif opcode == 'tt.make_range':
+            start = int(re.search(r'start = (-?\d+)', text)[1])
+            result.pattern = lambda indices, s=start: indices[0]+s
+        elif args and all(arg.pattern is not None for arg in args):
+            source = args[0]
+            if opcode == 'tt.splat':
+                result.pattern = lambda indices: source.pattern(())
+            elif opcode == 'tt.expand_dims':
+                axis = int(re.search(r'axis = (\d+)', text)[1])
+                result.pattern = lambda indices: source.pattern(indices[:axis]+indices[axis+1:])
+            elif opcode == 'tt.broadcast':
+                result.pattern = lambda indices: source.pattern(tuple(Poly.constant(0) if d == 1 else i for d, i in zip(source.type.shape, indices)))
+            elif opcode == 'tt.addptr':
+                def pointer_pattern(indices):
+                    base, offset = args[0].pattern(indices), args[1].pattern(indices)
+                    return Address(base.argument, base.offset+offset)
+                result.pattern = pointer_pattern
+            elif opcode in {'arith.addi', 'arith.subi', 'arith.muli'}:
+                def arithmetic(indices):
+                    left, right = args[0].pattern(indices), args[1].pattern(indices)
+                    return left+right if opcode == 'arith.addi' else left-right if opcode == 'arith.subi' else left*right
+                result.pattern = arithmetic
+            elif opcode == 'arith.cmpi' and text.startswith('arith.cmpi slt,'):
+                result.pattern = lambda indices: Less(args[0].pattern(indices), args[1].pattern(indices))
+            elif opcode == 'arith.andi':
+                result.pattern = lambda indices: All(args[0].pattern(indices), args[1].pattern(indices))
+            elif opcode in {'arith.extsi', 'arith.trunci', 'arith.index_cast'}:
+                result.pattern = source.pattern
+
+    def dxa_load(self, name, ty, args):
+        decision = dict(result=name, eligible=False)
+        self.dxa_decisions.append(decision)
+        try:
+            if ty.element != 'f16' or len(ty.shape) != 2 or len(args) != 3:
+                raise ValueError('requires a masked rank-two FP16 load with zero fill')
+            if any(arg.pattern is None for arg in args): raise ValueError('address/mask/fill has no affine proof')
+            coordinates = (Poly.variable('r'), Poly.variable('c'))
+            if args[2].pattern(coordinates) != Poly.constant(0): raise ValueError('nonzero padding')
+            proof = rectangular(args[0].pattern(coordinates), args[1].pattern(coordinates))
+            row, column = proof.pop('row_origin'), proof.pop('column_origin')
+            if any(atom not in self.nonnegative_symbols
+                   for poly in [row, column] for term in poly.terms for atom in term):
+                raise ValueError('tile origin is not proven nonnegative')
+            row_cpp, column_cpp = row.cpp(self.uniform_symbols), column.cpp(self.uniform_symbols)
+        except (ValueError, TypeError, KeyError, AttributeError) as error:
+            decision['reason'] = str(error)
+            return None
+        slot = len(self.dxa_descriptors)
+        if slot >= 16: raise NotImplementedError('DXA descriptor slots exhausted')
+        block_major = self.uses.get(name) == [('tt.dot', 1)] and ty.shape[1] == 8
+        descriptor = dict(slot=slot, **proof, tile=list(ty.shape), element_bytes=2,
+                          layout='block_major' if block_major else 'row_major',
+                          row_coordinate=row_cpp, column_coordinate=column_cpp)
+        self.dxa_descriptors.append(descriptor)
+        decision.update(eligible=True, slot=slot, layout=descriptor['layout'])
+        value = self.allocate(name, ty)
+        value.layout = descriptor['layout']
+        self.emit('{')
+        self.emit('vortex::barrier ready(1);')
+        self.emit('if (get_sub_group_id()==0) {')
+        self.emit('  ready.expect_tx(1);')
+        self.emit(f'  vx_dxa_issue_2d_wg({slot},ready.id(),&{value.at(("0", "0"))},{column_cpp},{row_cpp});')
+        self.emit('}')
+        self.emit('ready.arrive_and_wait();')
+        self.emit('}')
+        return value
 
     def tensor_dot(self, name, a, b, c):
         m, k = a.type.shape
@@ -247,7 +336,8 @@ class Lowerer:
         if not a.typed: a = self.materialize(name+'_a', a.type, a.at)
         if not b.typed: b = self.materialize(name+'_b', b.type, b.at)
         result = self.allocate(name, c.type)
-        staging = self.allocate(name+'_bstage', Type('f16', (8, 8)))
+        direct_b = b.layout == 'block_major' and n == 8
+        staging = b if direct_b else self.allocate(name+'_bstage', Type('f16', (8, 8)))
         self.tensor_call_sites += 1
         self.emit('{')
         self.emit('using Tcu = vortex::tensor::wgmma_context<4, vortex::tensor::fp16, vortex::tensor::fp32, false, 8>;')
@@ -264,13 +354,14 @@ class Lowerer:
         self.emit(f'  accumulator.data[r] = {initial};')
         self.emit('}')
         self.emit(f'for (uint32_t ki=0; ki<{k}; ki+=8) {{')
-        self.emit('for (uint32_t j=tid; j<64; j+=nt) {')
-        self.emit(f'  bp[Tcu::b_blockmajor_idx(j/8,j%8)] = *reinterpret_cast<const uint16_t*>(&{b.at(("(ki+j/8)", "(ni+j%8)"))});')
-        self.emit('}')
-        self.emit('__syncthreads();')
+        if not direct_b:
+            self.emit('for (uint32_t j=tid; j<64; j+=nt) {')
+            self.emit(f'  bp[Tcu::b_blockmajor_idx(j/8,j%8)] = *reinterpret_cast<const uint16_t*>(&{b.at(("(ki+j/8)", "(ni+j%8)"))});')
+            self.emit('}')
+            self.emit('__syncthreads();')
         self.emit('Tcu::fragment_a fragment;')
         self.emit(f'Tcu::load_matrix_sync(fragment, &{a.at(("(mi+warp*4)", "ki"))}, {k});')
-        self.emit('auto descriptor = vortex::tensor::vx_make_smem_desc(bp,0);')
+        self.emit('auto descriptor = vortex::tensor::vx_make_smem_desc('+('bp+ki*8' if direct_b else 'bp')+',0);')
         self.emit('Tcu::wgmma_sync(accumulator,fragment,descriptor,accumulator);')
         self.emit('__syncthreads();')
         self.emit('}')
@@ -308,6 +399,11 @@ class Lowerer:
         outer = self.values.copy()
         induction_symbol = self.symbol(result_name)+'_index'
         self.values[induction] = Value(Type('i32'), lambda indices: induction_symbol, typed=True)
+        atom = 'iv:'+induction_symbol
+        self.values[induction].pattern = lambda indices: Poly.variable(atom)
+        self.uniform_symbols[atom] = induction_symbol
+        lower_literal = outer[lower].expression(())
+        if re.fullmatch(r'\d+', lower_literal): self.nonnegative_symbols.add(atom)
         for (argument, _), value in zip(pairs, carried): self.values[argument] = value
         self.emit(f'for (int32_t {induction_symbol}={outer[lower].at(())}; {induction_symbol}<{outer[upper].at(())}; {induction_symbol}+={step_value}) {{')
         if not body[-1].startswith('scf.yield'):
@@ -363,6 +459,11 @@ class Lowerer:
             fields.append(f'  {field_type} a{i};')
             expression = f'reinterpret_cast<{ty.ctype}>(uintptr_t(arg->a{i}))' if ty.pointer else f'arg->a{i}'
             self.values[name.strip()] = Value(ty, lambda indices, e=expression: e)
+            if ty.pointer:
+                self.values[name.strip()].pattern = lambda indices, n=i: Address(n, Poly.constant(0))
+            elif ty.element.startswith('i'):
+                self.values[name.strip()].pattern = lambda indices, n=i: Poly.variable(f'a{n}')
+                self.uniform_symbols[f'a{i}'] = f'arg->a{i}'
             abi.append(dict(type=type_text, offset=offset, bytes=size, pointer=ty.pointer))
             offset += size
         self.emit('const uint32_t tid = threadIdx.x, nt = blockDim.x;')
@@ -374,6 +475,11 @@ class Lowerer:
             depth += line.count('{')-line.count('}')
             if depth == 0: break
             if line: body_lines.append(line)
+        for line in body_lines:
+            operation = line.split(' = ', 1)[1] if line.startswith('%') and ' = ' in line else line
+            opcode = operation.split(' ', 1)[0]
+            for index, operand in enumerate(re.findall(r'%[A-Za-z0-9_]+(?:#\d+)?', operation)):
+                self.uses.setdefault(operand, []).append((opcode, index))
         self.lower_block(body_lines)
         if not self.lines[-1].strip().startswith('return'):
             raise ValueError('unterminated TTIR function')
@@ -382,12 +488,14 @@ class Lowerer:
                              shared=(self.local_bytes+15)//16*16,
                              block_threads=4*self.num_warps,
                              wgmma_call_sites=self.tensor_call_sites,
-                             wgmma_uops_per_warp_instruction=2*4*2)
+                             wgmma_uops_per_warp_instruction=2*4*2,
+                             dxa_descriptors=self.dxa_descriptors, dxa_decisions=self.dxa_decisions)
         helpers = '''#include <vx_spawn2.h>
 #include <stdint.h>
 #include <stddef.h>
 '''
         if self.tensor_call_sites: helpers += '#include <vx_tensor.h>\n'
+        if self.dxa_descriptors: helpers += '#include <vx_dxa.h>\n#include <vx_barrier.h>\n'
         body = '\n'.join(self.lines)
         if 'float_bits(' in body:
             helpers += 'static inline float float_bits(uint32_t x) { union { uint32_t u; float f; } v; v.u=x; return v.f; }\n'

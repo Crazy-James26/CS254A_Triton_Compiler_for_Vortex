@@ -88,6 +88,18 @@ class EndToEnd(unittest.TestCase):
                 expected_uops = expected_tcu*compiled.metadata.wgmma_uops_per_warp_instruction
                 record['expected_tcu_retired_uops'] = expected_uops
                 self.assertEqual(record['performance']['tcu_retired_uops'], expected_uops)
+            if compiled.metadata.dxa_descriptors:
+                self.assertGreater(record['performance']['dxa_transfers'], 0)
+                if expected_tcu is not None:
+                    k_steps = constants['BK']//8
+                    expected_transfers = expected_tcu//(4*k_steps)*len(compiled.metadata.dxa_descriptors)
+                    record['expected_dxa_transfers'] = expected_transfers
+                    self.assertEqual(record['performance']['dxa_transfers'], expected_transfers)
+            else:
+                self.assertEqual(record['performance']['dxa_transfers'], 0)
+            required = getattr(self, 'required_dxa_descriptors', None)
+            if required is not None and compiled.metadata.wgmma_call_sites:
+                self.assertEqual(len(compiled.metadata.dxa_descriptors), required)
         except Exception:
             record['status'] = 'FAIL'
             (logs/'error.log').write_text(traceback.format_exc())

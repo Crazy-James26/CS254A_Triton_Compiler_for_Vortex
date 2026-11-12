@@ -13,6 +13,7 @@ from triton.backends.driver import DriverBase
 PROJECT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(PROJECT))
 from backend.vortex.lowering import Type
+from backend.vortex.runtime.dxa import DxaEncoder
 
 Handle = C.c_void_p
 U32, U64 = C.c_uint32, C.c_uint64
@@ -29,6 +30,8 @@ class LaunchInfo(C.Structure):
 
 
 class VortexDriver(DriverBase):
+    _opened_processes = set()
+
     @staticmethod
     def is_active():
         return os.environ.get('TRITON_VORTEX') == '1'
@@ -74,6 +77,7 @@ class VortexDriver(DriverBase):
             'vx_enqueue_launch': [Handle, C.POINTER(LaunchInfo), U32, pointer, pointer],
             'vx_event_wait_value': [Handle, U64, U64],
             'vx_device_mpm_query': [Handle, U32, U32, U32, C.POINTER(U64)],
+            'vx_dcr_write': [Handle, U32, U32],
         }
         for name in ['device', 'queue', 'module', 'kernel', 'buffer', 'event']:
             signatures[f'vx_{name}_release'] = [Handle]
@@ -101,6 +105,9 @@ class VortexDriver(DriverBase):
         return result.value
 
     def launch(self, compiled, grid, arguments):
+        if os.getpid() in self._opened_processes:
+            raise RuntimeError('this SimX revision requires one device lifetime per process; '
+                               'launch the next case in a fresh worker process')
         self.load()
         library = self.library
         metadata = compiled.metadata
@@ -117,6 +124,7 @@ class VortexDriver(DriverBase):
         started = time.monotonic()
         try:
             self.check(library.vx_device_open(0, C.byref(device)))
+            self._opened_processes.add(os.getpid())
             info = QueueInfo(C.sizeof(QueueInfo), None, 1, 0)
             self.check(library.vx_queue_create(device, C.byref(info), C.byref(queue)))
             self.check(library.vx_module_load_bytes(device, binary, len(compiled.kernel), C.byref(module)))
@@ -136,7 +144,8 @@ class VortexDriver(DriverBase):
                     if any(np.shares_memory(value, array) for _, array in buffers):
                         raise NotImplementedError('partially overlapping pointer views')
                     buffer, address = Handle(), U64()
-                    self.check(library.vx_buffer_create(device, value.nbytes, 3, C.byref(buffer)))
+                    flags = 3 | (8 if metadata.dxa_descriptors else 0)
+                    self.check(library.vx_buffer_create(device, value.nbytes, flags, C.byref(buffer)))
                     buffers.append((buffer, value))
                     self.check(library.vx_buffer_address(buffer, C.byref(address)))
                     seen[key] = buffer, address.value
@@ -145,6 +154,13 @@ class VortexDriver(DriverBase):
                                                        value.nbytes, 0, None, C.byref(event)))
                     self.wait(event)
                 struct.pack_into('<Q', blob, entry['offset'], seen[key][1])
+            if metadata.dxa_descriptors:
+                encoder = DxaEncoder(Path(os.environ['TRITON_VORTEX_BUILD']))
+                for descriptor in metadata.dxa_descriptors:
+                    array = arguments[descriptor['argument']]
+                    address = seen[(array.ctypes.data, array.nbytes)][1]
+                    for register, value in encoder.writes(descriptor, address, arguments, array.nbytes):
+                        self.check(library.vx_dcr_write(device, register, value))
             packed = C.create_string_buffer(bytes(blob))
             launch = LaunchInfo()
             launch.struct_size = C.sizeof(LaunchInfo)
@@ -159,12 +175,17 @@ class VortexDriver(DriverBase):
             before_cycles = self.counter(device, 0xB00)
             before_instructions = self.counter(device, 0xB02)
             before_tcu = self.counter(device, 0xB17, 1)
+            probes = dict(lsu_retired_traces=(0xB15, 1), dxa_transfers=(0xB03, 16),
+                          dxa_gmem_reads=(0xB04, 16), dxa_lmem_writes=(0xB06, 16))
+            before_probes = {key: self.counter(device, *spec) for key, spec in probes.items()}
             event = Handle()
             self.check(library.vx_enqueue_launch(queue, C.byref(launch), 0, None, C.byref(event)))
             self.wait(event)
             cycles = self.counter(device, 0xB00)-before_cycles
             instructions = self.counter(device, 0xB02)-before_instructions
             tcu = self.counter(device, 0xB17, 1)-before_tcu
+            measured_probes = {key: self.counter(device, *spec)-before_probes[key]
+                               for key, spec in probes.items()}
             for buffer, array in buffers:
                 event = Handle()
                 self.check(library.vx_enqueue_read(queue, array.ctypes.data, buffer, 0,
@@ -172,6 +193,7 @@ class VortexDriver(DriverBase):
                 self.wait(event)
             return dict(device_cycles=cycles, retired_instructions=instructions,
                         tcu_retired_uops=tcu,
+                        **measured_probes,
                         driver_wall_time_ms=(time.monotonic()-started)*1000)
         finally:
             for buffer, _ in buffers: library.vx_buffer_release(buffer)

@@ -31,6 +31,7 @@ class VortexOptions:
     default_dot_input_precision: str = 'ieee'
     max_num_imprecise_acc_default: int = 0
     enable_wgmma: bool = False
+    enable_dxa: bool = False
 
     def hash(self):
         return hashlib.sha256(json.dumps(asdict(self), sort_keys=True).encode()).hexdigest()
@@ -58,6 +59,8 @@ class VortexBackend(BaseBackend):
         result = VortexOptions(**{key: value for key, value in options.items() if value is not None})
         if result.num_warps not in {1, 2, 4, 8, 16} or result.num_ctas != 1:
             raise ValueError('unsupported CTA configuration')
+        if result.enable_dxa and not result.enable_wgmma:
+            raise ValueError('DXA currently requires the tensor path')
         return result
 
     def pack_metadata(self, metadata):
@@ -84,7 +87,7 @@ class VortexBackend(BaseBackend):
 
     @staticmethod
     def make_cpp(module, metadata, options):
-        lowering = Lowerer(str(module), options.num_warps, options.enable_wgmma)
+        lowering = Lowerer(str(module), options.num_warps, options.enable_wgmma, options.enable_dxa)
         source = lowering.lower()
         metadata.update(lowering.metadata)
         return source

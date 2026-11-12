@@ -2,8 +2,8 @@
 
 ## Open
 
-- P0–P2 gates passed; P3 is in progress. The current backend is the tested
-  straight-line SIMT subset; SCF loops, WGMMA and DXA lowering are still missing.
+- P0–P3 gates passed; P4 is in progress. SCF loops and WGMMA are execution-tested;
+  DXA lowering is implemented with device verification pending.
 - Vortex LLVM 20 and Triton LLVM 21 cannot share compiler C++ objects. P2's
   TTIR → generated C++ → LLVM 20 file boundary is now execution-tested.
 - Pinned DXA documentation omits BlockMajor/Flat support present in source;
@@ -38,3 +38,13 @@ operators fail explicitly. Runtime accepts contiguous NumPy arrays and exact
 aliases, but not partial-overlap views or standard Triton JIT launch syntax.
 Signedness, unused literal helpers and integer lvalue casts were caught and
 fixed without disabling warnings. All seven final device tests passed in 644140.
+
+## SimX device reopening (P4)
+
+Job 644970 passed seven device cases, then topology validation on the next
+device open emitted a corrupted endpoint name with enormous padding. Cancelled;
+raw log is losslessly archived with a size/hash manifest. Stale endpoint state
+during repeated teardown/reopen is suspected, not proven. Regression cases now
+use one device lifetime per worker process; the common runner already does so.
+The Python driver explicitly refuses a second device lifetime in one process.
+The pinned upstream simulator is unchanged. See P4_dxa.md for evidence.

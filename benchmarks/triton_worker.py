@@ -26,7 +26,7 @@ def main():
     parser.add_argument('--case-json', type=Path, required=True)
     parser.add_argument('--work', type=Path, required=True)
     parser.add_argument('--logs', type=Path, required=True)
-    parser.add_argument('--implementation', choices=['triton_t0', 'triton_t1'], required=True)
+    parser.add_argument('--implementation', choices=['triton_t0', 'triton_t1', 'triton_t2'], required=True)
     args = parser.parse_args()
     case = json.loads(args.case_json.read_text())
     m, n, k = (case['shape'][key] for key in ['M', 'N', 'K'])
@@ -35,7 +35,8 @@ def main():
     c = np.full((m, n), np.nan, dtype=np.float32)
     signature = dict(a='*fp16', b='*fp16', c='*fp32', M='i32', N='i32', K='i32',
                      BM='constexpr', BN='constexpr', BK='constexpr')
-    options = dict(enable_wgmma=args.implementation == 'triton_t1')
+    options = dict(enable_wgmma=args.implementation != 'triton_t0',
+                   enable_dxa=args.implementation == 'triton_t2')
     started = time.monotonic()
     compiled = triton.compile(ASTSource(gemm, signature, constexprs=dict(BM=16, BN=8, BK=16)),
                               target=GPUTarget('vortex', 'rv32', 4), options=options)
@@ -69,9 +70,14 @@ def main():
         raise RuntimeError(f'TCU counter disagrees with tile expansion: {metrics}')
     if not options['enable_wgmma'] and measured['tcu_retired_uops'] != 0:
         raise RuntimeError('T0 unexpectedly executed tensor instructions')
+    expected_dxa = math.ceil(m/16)*math.ceil(n/8)*math.ceil(k/16)*len(compiled.metadata.dxa_descriptors)
+    metrics['expected_dxa_transfers'] = expected_dxa
+    if measured['dxa_transfers'] != expected_dxa:
+        raise RuntimeError(f'DXA counter disagrees with tile expansion: {metrics}')
     c.tofile(args.work/'output.bin')
     path.write_text(json.dumps(metrics, indent=2)+'\n')
-    measurement = {key: metrics[key] for key in ['device_cycles', 'retired_instructions', 'tcu_retired_uops']}
+    measurement = {key: metrics[key] for key in ['device_cycles', 'retired_instructions', 'tcu_retired_uops',
+                                               'lsu_retired_traces', 'dxa_transfers', 'dxa_gmem_reads', 'dxa_lmem_writes']}
     measurement['simulator_wall_time_ms'] = metrics['driver_wall_time_ms']
     print('MEASUREMENT '+json.dumps(measurement), flush=True)
 

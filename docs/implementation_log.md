@@ -322,3 +322,36 @@ and expected expanded TCU counts are preserved; gemm_t1.csv lists every case.
 P3 COMPLETE, P4 IN_PROGRESS. Next: recognize only proven rectangular affine loads,
 program physical-address DXA descriptors, use transaction barriers, and compare
 against the unchanged T1 with identical seeds, precision and hardware.
+
+## IR-013 — Conservative DXA recognition and isolated device workers
+
+Implement symbolic rectangular-mask/address proofs, physical-buffer descriptors,
+RowMajor A / BlockMajor B, transaction barriers and exact dynamic DXA counts.
+Nonrectangular or unproved loads retain LSU. SimX job 644970 passed seven checks
+before device-reopen topology diagnostics expanded to 10.66 GB. Cancelled the
+job; retain the raw stream losslessly with checksum verification. Isolate each
+device test and explicitly reject repeated device lifetimes in the Python
+driver. A stale endpoint during upstream teardown is suspected, not established.
+
+c00 became unavailable while completing allocations. Migrate only this project's
+work to c03, rebuilding the same pins/configuration in node-local scratch and
+requiring a native tensor/DXA smoke before compiler tests. No other workload was
+changed. Jobs 645123/645125/645140 cover the replacement environment, 12 isolated
+checks and matched T1/T2 sweep, respectively. Results pending.
+
+Environment 645123 passed on c03, reproducing the native 64³ tensor/DXA result
+at exactly 86043 cycles. Compression 645124 verified a 46,531,832-byte gzip
+against the original 10,663,404,030-byte stream (SHA-256 in its manifest).
+A queue transition allowed 645072 to run before migration cancellation: ten
+isolated cases passed, and the eleventh was cancelled. Retain those records;
+645125 is the complete-suite replacement.
+
+## IR-014 — P4 gate passed
+
+645125 passed all 12 isolated checks. 645140 passed four strictly matched T1/T2
+shape pairs and 256³ T2. 64³ improved from 640643 to 205457 cycles; 128³ from
+4923463 to 1437398; both rectangles also improved. LSU retired traces fell by
+roughly half. This serial implementation makes no overlap/utilization claim.
+256³ T2 reports 10800014 cycles and 1.846e-6 max absolute error. Complete
+descriptor/barrier/debugging analysis is in P4_dxa.md. P4 COMPLETE; P5 begins
+with a real streaming causal attention source and reductions/exp support.

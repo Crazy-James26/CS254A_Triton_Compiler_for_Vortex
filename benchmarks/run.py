@@ -63,7 +63,7 @@ def main():
     parser.add_argument('--warmup', type=int, default=0)
     parser.add_argument('--resume', action='store_true')
     parser.add_argument('--implementation', default='auto',
-                        choices=['auto', 'native_unfused', 'native_unfused_tcu', 'native_wgmma_dxa', 'triton_t0', 'triton_t1'])
+                        choices=['auto', 'native_unfused', 'native_unfused_tcu', 'native_wgmma_dxa', 'triton_t0', 'triton_t1', 'triton_t2'])
     parser.add_argument('--phase', default='P1')
     args = parser.parse_args()
     node = socket.gethostname().split('.')[0]
@@ -138,7 +138,7 @@ def main():
             if artifact:
                 record['native_build'] = artifact
             try:
-                if ((workload == 'gemm' and implementation not in {'native_wgmma_dxa', 'triton_t0', 'triton_t1'})
+                if ((workload == 'gemm' and implementation not in {'native_wgmma_dxa', 'triton_t0', 'triton_t1', 'triton_t2'})
                         or (workload == 'attention' and implementation == 'native_wgmma_dxa')):
                     record.update(status='UNSUPPORTED', reason='implementation does not implement this workload')
                 elif workload == 'attention' and implementation.startswith('triton'):

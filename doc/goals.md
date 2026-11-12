@@ -10,8 +10,8 @@ NOT_STARTED, IN_PROGRESS, COMPLETE. COMPLETE requires linked acceptance evidence
 | P1 | Establish independent CPU references, native GEMM/attention, and a reproducible benchmark runner. | Small native GEMM and attention agree with CPU; all 6 GEMM and 10 attention cases are callable or explicitly unsupported; deterministic inputs, timeout/resume, raw results and error metrics are recorded. | COMPLETE |
 | P2 | Implement actual Triton-source compilation and execution on Vortex. | copy, vector_add, elementwise, masked memory, and small SIMT GEMM pass; preserve TTIR/TTGIR where used, LLVM IR, assembly, binary; validate grid, indexing, ABI and runtime. No substitution with handwritten kernels. | COMPLETE |
 | P3 | Lower tl.dot to WGMMA with correct operand/accumulator layouts. | GEMM 64/128/256 pass; all six main sizes and boundary cases receive explicit status; binary/counters prove WGMMA execution; preserve layout analysis and gemm_t1.csv. | COMPLETE |
-| P4 | Add eligible DXA staging and correct synchronization. | Multiple shapes pass without deadlock or premature buffer reuse; descriptors/barriers documented; T1/T2 cycles compared under identical settings; record a synchronization/debugging failure and its repair if encountered. T3 pipelining is an enhancement. | IN_PROGRESS |
-| P5 | Support causal multihead attention, progressing to tiled fused/streaming execution. | All 10 cases (B=1,H=8,S=64–1024,D=64/128) run automatically with explicit status; supported cases pass numerical checks; target all 10 passing; record algorithm/layout/precision and t0/t2 results. | NOT_STARTED |
+| P4 | Add eligible DXA staging and correct synchronization. | Multiple shapes pass without deadlock or premature buffer reuse; descriptors/barriers documented; T1/T2 cycles compared under identical settings; record a synchronization/debugging failure and its repair if encountered. T3 pipelining is an enhancement. | COMPLETE |
+| P5 | Support causal multihead attention, progressing to tiled fused/streaming execution. | All 10 cases (B=1,H=8,S=64–1024,D=64/128) run automatically with explicit status; supported cases pass numerical checks; target all 10 passing; record algorithm/layout/precision and t0/t2 results. | IN_PROGRESS |
 | P6 | Complete reproducible correctness, performance, ablations and course report. | All 16 main shapes have results/reasons; raw JSONL regenerates summaries/figures; compare matched precision/configuration using timed device cycles; separate host/compile time; conclusions cite experiments and counter availability. | NOT_STARTED |
 
 ## Execution order
@@ -36,4 +36,6 @@ each phase's separate objective and gate without creating competing active goals
   masked GEMM, 3D launch and signed integer wrap; LLVM IR/asm/ELF/vxbin retained.
 - P3 gate passed: 644625 passed 10 checks; 644674 passed 64/128/256 and both
   rectangles, with explicit 512/1024/2048 timeouts. T1 CSV and tensor proof retained.
-- P4: DXA recognition/descriptor/synchronization begins. P5–P6: not started.
+- P4 gate passed: 645125 passed 12 isolated checks; 645140 passed all nine runs,
+  including four matched T1/T2 shape pairs and 256³ T2. See P4_dxa.md.
+- P5: streaming attention begins. P6: not started.
