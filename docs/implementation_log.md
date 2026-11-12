@@ -511,3 +511,25 @@ files/jobs were changed here. A concurrent operation released roughly 211 GiB.
 Only this project's retired cache copies were hash-checked and compressed
 (97632594 -> 22135904 bytes); archive_storage.json records the recoverable tar
 files and final verification checks their hashes.
+
+### R5 final acceptance — complete
+
+c00 job647766 passed T1 GEMM1024 at 1839374799 SimX cycles, 10158.093 simulator
+host seconds, max absolute error 9.6763e-6 and NRMSE 2.9161e-7. The batch accumulated
+02:49:17 CPU over 02:49:21 elapsed. Its 67108864 tensor micro-ops match T2/T3,
+with zero DXA transfers. T1 still retires 1661108288 instructions and 189071360
+LSU traces, motivating the proposed next round.
+
+Dependent report job650619 completed 0:0 in 7s: all 40 selected measurements pass,
+actual binary formats/counters and local-memory bounds pass, four figures were
+regenerated in 3 formats and visually inspected. Original P0–P6 verification
+also passes. Snapshot R1_R5_results.jsonl SHA256 is
+fc4c74ae973adbb4e755d166a2eb3dcad33a40d519d39769c7ff60bc794481cf.
+All five round goals are COMPLETE. Proposed R6 targets T1/T2 overhead and T3
+full-output attention within 16 KiB; it has not been implemented or measured.
+Final c00 R2 cleanup submitted as 651372; earlier cleanup 650622/650623/650625
+completed successfully. No other project's allocation or files were changed.
+
+Cleanup651372 completed0:0 and archived the final retired c00 T1 workspace.
+The final local-link/snapshot check passed; no Triton allocations remain.
+Home was609/2048GiB at the last check after concurrent external cleanup.

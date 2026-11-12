@@ -1,0 +1,290 @@
+{
+  "run_id": "r4_bounded_gemm_98a244e13c424303b21d27c6e09f145b",
+  "phase": "R4",
+  "workload": "bounded_gemm",
+  "implementation": "triton_t3",
+  "options": {
+    "enable_wgmma": true,
+    "enable_dxa": true,
+    "reuse_local_buffers": true,
+    "num_stages": 2,
+    "direct_b_views": true,
+    "relax_readonly_sync": true
+  },
+  "status": "PASS",
+  "grid": [
+    2,
+    2
+  ],
+  "signature": {
+    "a": "*fp16",
+    "b": "*fp16",
+    "c": "*fp32",
+    "M": "i32",
+    "N": "i32",
+    "K": "i32",
+    "steps": "i32",
+    "BM": "constexpr",
+    "BN": "constexpr",
+    "BK": "constexpr"
+  },
+  "constants": {
+    "BM": 16,
+    "BN": 8,
+    "BK": 64
+  },
+  "seed": 23,
+  "simulator": "simx_timed",
+  "vortex_commit": "942e381aadd9660128470dc5c0d18ad27d7e0a4b",
+  "triton_commit": "d654e0f2d91f07496454e0fcbec2a9b97df37d47",
+  "backend_commit": "94435f9a263d14bba4e89166b53381bfd796a5b1",
+  "hw_config_hash": "ba3b1f94afaf5aec1133102ae9dd5b6ebd657a6a6e775d082e8956d0d352b851",
+  "node": "c04",
+  "job_id": "646718",
+  "output_shape": [
+    32,
+    16
+  ],
+  "input_sha256": {
+    "0": "38dda59ebe140b01312ed0e06c43a4ee38ba6dfce9b81afc49069649735ac6b1",
+    "1": "2fc5d435786a8da42caeadd8acefc1ecacdfbfca8bdaf74c46554bb4bcbb5818",
+    "2": "34f4b3efd43fd77d16449c5a4fbf63efdf2ed14022e3f5619f8f3ced7a50e104"
+  },
+  "performance": {
+    "device_cycles": 31820,
+    "retired_instructions": 22264,
+    "compile_time_ms": 1259.104638826102,
+    "tcu_utilization": null,
+    "dxa_utilization": null,
+    "tcu_retired_uops": 6144,
+    "lsu_retired_traces": 4228,
+    "dxa_transfers": 24,
+    "dxa_gmem_reads": 1152,
+    "dxa_lmem_writes": 6528,
+    "driver_wall_time_ms": 143.64305092021823
+  },
+  "artifacts": {
+    "ttir": "/home/jameszhang23/CS254/Triton_2_Vortex_Compiler/experiments/runs/R4/r4_bounded_gemm_98a244e13c424303b21d27c6e09f145b/bounded_gemm.ttir",
+    "vxcpp": "/home/jameszhang23/CS254/Triton_2_Vortex_Compiler/experiments/runs/R4/r4_bounded_gemm_98a244e13c424303b21d27c6e09f145b/bounded_gemm.vxcpp",
+    "llir": "/home/jameszhang23/CS254/Triton_2_Vortex_Compiler/experiments/runs/R4/r4_bounded_gemm_98a244e13c424303b21d27c6e09f145b/bounded_gemm.llir",
+    "asm": "/home/jameszhang23/CS254/Triton_2_Vortex_Compiler/experiments/runs/R4/r4_bounded_gemm_98a244e13c424303b21d27c6e09f145b/bounded_gemm.asm",
+    "vxbin": "/home/jameszhang23/CS254/Triton_2_Vortex_Compiler/experiments/runs/R4/r4_bounded_gemm_98a244e13c424303b21d27c6e09f145b/bounded_gemm.vxbin"
+  },
+  "metadata": {
+    "abi": [
+      {
+        "type": "!tt.ptr<f16>",
+        "offset": 0,
+        "bytes": 8,
+        "pointer": true
+      },
+      {
+        "type": "!tt.ptr<f16>",
+        "offset": 8,
+        "bytes": 8,
+        "pointer": true
+      },
+      {
+        "type": "!tt.ptr<f32>",
+        "offset": 16,
+        "bytes": 8,
+        "pointer": true
+      },
+      {
+        "type": "i32",
+        "offset": 24,
+        "bytes": 4,
+        "pointer": false
+      },
+      {
+        "type": "i32",
+        "offset": 28,
+        "bytes": 4,
+        "pointer": false
+      },
+      {
+        "type": "i32",
+        "offset": 32,
+        "bytes": 4,
+        "pointer": false
+      },
+      {
+        "type": "i32",
+        "offset": 36,
+        "bytes": 4,
+        "pointer": false
+      }
+    ],
+    "allowed_dot_input_precisions": [
+      "ieee"
+    ],
+    "args_size": 40,
+    "artifact_directory": "/scratch/jameszhang23/Triton_2_Vortex_Compiler/opt-646718/compile/compile_jyig7y0l",
+    "block_threads": 16,
+    "cluster_dims": [
+      1,
+      1,
+      1
+    ],
+    "debug": false,
+    "default_dot_input_precision": "ieee",
+    "direct_b_views": true,
+    "dxa_decisions": [
+      {
+        "result": "%50",
+        "eligible": true,
+        "slot": 0,
+        "layout": "row_major"
+      },
+      {
+        "result": "%67",
+        "eligible": true,
+        "slot": 1,
+        "layout": "block_major"
+      }
+    ],
+    "dxa_descriptors": [
+      {
+        "slot": 0,
+        "argument": 0,
+        "height": {
+          "argument": 3
+        },
+        "width": {
+          "argument": 5
+        },
+        "tile": [
+          16,
+          64
+        ],
+        "element_bytes": 2,
+        "layout": "row_major",
+        "row_coordinate": "(16*uint32_t(blockIdx.x))",
+        "column_coordinate": "(64*uint32_t(v_14_index))"
+      },
+      {
+        "slot": 1,
+        "argument": 1,
+        "height": {
+          "argument": 5
+        },
+        "width": {
+          "argument": 4
+        },
+        "tile": [
+          64,
+          8
+        ],
+        "element_bytes": 2,
+        "layout": "block_major",
+        "row_coordinate": "(64*uint32_t(v_14_index))",
+        "column_coordinate": "(8*uint32_t(blockIdx.y))"
+      }
+    ],
+    "enable_dxa": true,
+    "enable_fast_math": false,
+    "enable_fp_fusion": true,
+    "enable_wgmma": true,
+    "hash": "13cc08ed1350225b808d370c9d2cc4a4af027b9906739eccfa4f6a19a2ad8d6e",
+    "max_num_imprecise_acc_default": 0,
+    "name": "bounded_gemm",
+    "num_ctas": 1,
+    "num_stages": 2,
+    "num_warps": 4,
+    "pack_dot_b": false,
+    "pipelined_loops": [
+      {
+        "stages": 2,
+        "slots": [
+          0,
+          1
+        ],
+        "loop": "v_14_index"
+      }
+    ],
+    "relax_readonly_sync": true,
+    "reuse_local_buffers": true,
+    "sanitize_overflow": false,
+    "shared": 6656,
+    "supported_fp8_dtypes": [],
+    "target": {
+      "backend": "vortex",
+      "arch": "rv32",
+      "warp_size": 4
+    },
+    "triton_version": "3.3.1",
+    "wgmma_call_sites": 1,
+    "wgmma_uops_per_warp_instruction": 16
+  },
+  "compilation_hash": "13cc08ed1350225b808d370c9d2cc4a4af027b9906739eccfa4f6a19a2ad8d6e",
+  "correctness": {
+    "passed": true,
+    "max_abs_error": 8.702045306563377e-07,
+    "max_rel_error": 2.2427114611269294e-05,
+    "nrmse": 1.338251566536046e-07,
+    "atol": 0.0001,
+    "rtol": 0.0001
+  },
+  "wgmma_encoding": [
+    {
+      "address": 2147484560,
+      "word": 67178507,
+      "output_format": 0,
+      "input_format": 2,
+      "flags": 0
+    },
+    {
+      "address": 2147484604,
+      "word": 67178507,
+      "output_format": 0,
+      "input_format": 2,
+      "flags": 0
+    },
+    {
+      "address": 2147484648,
+      "word": 67178507,
+      "output_format": 0,
+      "input_format": 2,
+      "flags": 0
+    },
+    {
+      "address": 2147484696,
+      "word": 67178507,
+      "output_format": 0,
+      "input_format": 2,
+      "flags": 0
+    },
+    {
+      "address": 2147484748,
+      "word": 67178507,
+      "output_format": 0,
+      "input_format": 2,
+      "flags": 0
+    },
+    {
+      "address": 2147484800,
+      "word": 67178507,
+      "output_format": 0,
+      "input_format": 2,
+      "flags": 0
+    },
+    {
+      "address": 2147484848,
+      "word": 67178507,
+      "output_format": 0,
+      "input_format": 2,
+      "flags": 0
+    },
+    {
+      "address": 2147484896,
+      "word": 67178507,
+      "output_format": 0,
+      "input_format": 2,
+      "flags": 0
+    }
+  ],
+  "expected_probes": {
+    "tcu_retired_uops": 6144,
+    "dxa_transfers": 24
+  }
+}

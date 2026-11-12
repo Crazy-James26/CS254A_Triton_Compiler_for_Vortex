@@ -1,0 +1,378 @@
+; ModuleID = '/scratch/jameszhang23/Triton_2_Vortex_Compiler/opt-646978/compile/compile_wo66n6n1/kernel.cpp'
+source_filename = "/scratch/jameszhang23/Triton_2_Vortex_Compiler/opt-646978/compile/compile_wo66n6n1/kernel.cpp"
+target datalayout = "e-m:e-p:32:32-i64:64-n32-S128"
+target triple = "riscv32-unknown-unknown-elf"
+
+@.str = private unnamed_addr constant [15 x i8] c"vortex.uniform\00", section "llvm.metadata"
+@.str.1 = private unnamed_addr constant [94 x i8] c"/scratch/jameszhang23/Triton_2_Vortex_Compiler/opt-646978/compile/compile_wo66n6n1/kernel.cpp\00", section "llvm.metadata"
+@.str.2 = private unnamed_addr constant [94 x i8] c"/scratch/jameszhang23/Triton_2_Vortex_Compiler/p0-643899/vortex/sw/kernel/include/vx_spawn2.h\00", section "llvm.metadata"
+@.str.3 = private unnamed_addr constant [14 x i8] c"vortex.kernel\00", section "llvm.metadata"
+@llvm.global.annotations = appending global [1 x { ptr, ptr, ptr, i32, ptr }] [{ ptr, ptr, ptr, i32, ptr } { ptr @observed_transpose, ptr @.str.3, ptr @.str.1, i32 17, ptr null }], section "llvm.metadata"
+@llvm.used = appending global [1 x ptr] [ptr @observed_transpose], section "llvm.metadata"
+
+; Function Attrs: mustprogress nounwind
+define dso_local void @observed_transpose(ptr noundef %0) #0 {
+  %2 = alloca i32, align 4
+  %3 = alloca i32, align 4
+  %4 = alloca i32, align 4
+  %5 = alloca i32, align 4
+  %6 = alloca i32, align 4
+  %7 = alloca i32, align 4
+  %8 = alloca i32, align 4
+  %9 = alloca i32, align 4
+  %10 = alloca i32, align 4
+  %11 = alloca i32, align 4
+  %12 = alloca i32, align 4
+  %13 = alloca ptr, align 4
+  store ptr %0, ptr %13, align 4, !tbaa !7
+  %14 = tail call ptr @llvm.riscv.vx.uniform.p0.p0(ptr %0)
+  call void @llvm.var.annotation.p0.p0(ptr nonnull %13, ptr nonnull @.str, ptr nonnull @.str.1, i32 17, ptr null)
+  %15 = call noundef i32 asm "csrr $0, $1", "=r,i"(i32 3283) #4, !srcloc !12
+  call void @llvm.lifetime.start.p0(i64 4, ptr nonnull %12) #5
+  call void @llvm.var.annotation.p0.p0(ptr nonnull %12, ptr nonnull @.str, ptr nonnull @.str.2, i32 73, ptr null)
+  %16 = call i32 asm "csrr $0, $1", "=r,i"(i32 3289) #4, !srcloc !13
+  %17 = call noundef i32 @llvm.riscv.vx.uniform.i32.i32(i32 %16)
+  call void @llvm.lifetime.end.p0(i64 4, ptr nonnull %12) #5
+  %18 = call i32 asm "csrr $0, $1", "=r,i"(i32 3295) #4, !srcloc !14
+  %19 = inttoptr i32 %18 to ptr
+  %20 = icmp ult i32 %15, 128
+  br i1 %20, label %21, label %26
+
+21:                                               ; preds = %1
+  %22 = getelementptr inbounds nuw i8, ptr %14, i32 8
+  %23 = load i64, ptr %22, align 8, !tbaa !15
+  %24 = trunc i64 %23 to i32
+  %25 = inttoptr i32 %24 to ptr
+  br label %37
+
+26:                                               ; preds = %37, %1
+  call void @llvm.lifetime.start.p0(i64 4, ptr nonnull %7) #5
+  call void @llvm.var.annotation.p0.p0(ptr nonnull %7, ptr nonnull @.str, ptr nonnull @.str.2, i32 122, ptr null)
+  %27 = call i32 asm "csrr $0, $1", "=r,i"(i32 3280) #4, !srcloc !18
+  %28 = call noundef i32 @llvm.riscv.vx.uniform.i32.i32(i32 %27)
+  call void @llvm.lifetime.end.p0(i64 4, ptr nonnull %7) #5
+  call void @llvm.lifetime.start.p0(i64 4, ptr nonnull %2) #5
+  call void @llvm.var.annotation.p0.p0(ptr nonnull %2, ptr nonnull @.str, ptr nonnull @.str.2, i32 143, ptr null)
+  %29 = call i32 asm "csrr $0, $1", "=r,i"(i32 3282) #4, !srcloc !19
+  %30 = call noundef i32 @llvm.riscv.vx.uniform.i32.i32(i32 %29)
+  call void @llvm.lifetime.end.p0(i64 4, ptr nonnull %2) #5
+  call void asm sideeffect ".insn r $0, 4, 0, x0, $1, $2", "i,r,r,~{memory}"(i32 11, i32 %28, i32 %30) #5, !srcloc !20
+  %31 = getelementptr inbounds nuw i8, ptr %19, i32 256
+  %32 = icmp ult i32 %15, 256
+  br i1 %32, label %33, label %47
+
+33:                                               ; preds = %26
+  %34 = load i64, ptr %14, align 8, !tbaa !21
+  %35 = trunc i64 %34 to i32
+  %36 = inttoptr i32 %35 to ptr
+  br label %122
+
+37:                                               ; preds = %21, %37
+  %38 = phi i32 [ %15, %21 ], [ %45, %37 ]
+  %39 = and i32 %38, 112
+  %40 = getelementptr inbounds nuw half, ptr %25, i32 %39
+  %41 = and i32 %38, 15
+  %42 = getelementptr inbounds nuw half, ptr %40, i32 %41
+  %43 = load half, ptr %42, align 2, !tbaa !22
+  %44 = getelementptr inbounds nuw half, ptr %19, i32 %38
+  store half %43, ptr %44, align 2, !tbaa !22
+  %45 = add i32 %38, %17
+  %46 = icmp ult i32 %45, 128
+  br i1 %46, label %37, label %26, !llvm.loop !24
+
+47:                                               ; preds = %122, %26
+  call void @llvm.lifetime.start.p0(i64 4, ptr nonnull %8) #5
+  call void @llvm.var.annotation.p0.p0(ptr nonnull %8, ptr nonnull @.str, ptr nonnull @.str.2, i32 122, ptr null)
+  call void @llvm.lifetime.end.p0(i64 4, ptr nonnull %8) #5
+  call void @llvm.lifetime.start.p0(i64 4, ptr nonnull %3) #5
+  call void @llvm.var.annotation.p0.p0(ptr nonnull %3, ptr nonnull @.str, ptr nonnull @.str.2, i32 143, ptr null)
+  call void @llvm.lifetime.end.p0(i64 4, ptr nonnull %3) #5
+  call void asm sideeffect ".insn r $0, 4, 0, x0, $1, $2", "i,r,r,~{memory}"(i32 11, i32 %28, i32 %30) #5, !srcloc !20
+  %48 = shl i32 %15, 4
+  %49 = and i32 %48, -64
+  %50 = call i32 asm "csrr $0, $1", "=r,i"(i32 3264) #4
+  %51 = shl i32 %50, 1
+  %52 = and i32 %51, 2
+  %53 = shl i32 %50, 3
+  %54 = and i32 %53, -16
+  %55 = or disjoint i32 %52, %54
+  %56 = or disjoint i32 %55, 4
+  %57 = add i32 %54, 32
+  %58 = or disjoint i32 %57, %52
+  %59 = or disjoint i32 %58, 4
+  %60 = call i32 asm "csrr $0, $1", "=r,i"(i32 4035) #4, !srcloc !26
+  %61 = getelementptr inbounds nuw half, ptr %31, i32 %49
+  %62 = getelementptr i16, ptr %61, i32 %52
+  %63 = getelementptr i16, ptr %62, i32 %54
+  %64 = load float, ptr %63, align 4, !tbaa !27
+  %65 = getelementptr inbounds nuw i16, ptr %61, i32 %56
+  %66 = load float, ptr %65, align 4, !tbaa !27
+  %67 = getelementptr inbounds nuw i16, ptr %61, i32 %58
+  %68 = load float, ptr %67, align 4, !tbaa !27
+  %69 = getelementptr inbounds nuw i16, ptr %61, i32 %59
+  %70 = load float, ptr %69, align 4, !tbaa !27
+  %71 = sub i32 %18, %60
+  %72 = or i32 %71, 2097152
+  %73 = call contract { float, float, float, float, float, float, float, float } asm sideeffect ".insn r $8, 1, 2, x$9, x$10, x$11", "={f0},={f1},={f2},={f3},={f4},={f5},={f6},={f7},i,i,i,i,{f24},{f25},{f26},{f27},{x11},{f0},{f1},{f2},{f3},{f4},{f5},{f6},{f7}"(i32 11, i32 0, i32 2, i32 0, float %64, float %66, float %68, float %70, i32 %72, float 0.000000e+00, float 0.000000e+00, float 0.000000e+00, float 0.000000e+00, float 0.000000e+00, float 0.000000e+00, float 0.000000e+00, float 0.000000e+00) #5, !srcloc !29
+  %74 = extractvalue { float, float, float, float, float, float, float, float } %73, 0
+  %75 = extractvalue { float, float, float, float, float, float, float, float } %73, 1
+  %76 = extractvalue { float, float, float, float, float, float, float, float } %73, 2
+  %77 = extractvalue { float, float, float, float, float, float, float, float } %73, 3
+  %78 = extractvalue { float, float, float, float, float, float, float, float } %73, 4
+  %79 = extractvalue { float, float, float, float, float, float, float, float } %73, 5
+  %80 = extractvalue { float, float, float, float, float, float, float, float } %73, 6
+  %81 = extractvalue { float, float, float, float, float, float, float, float } %73, 7
+  call void @llvm.lifetime.start.p0(i64 4, ptr nonnull %9) #5
+  call void @llvm.var.annotation.p0.p0(ptr nonnull %9, ptr nonnull @.str, ptr nonnull @.str.2, i32 122, ptr null)
+  call void @llvm.lifetime.end.p0(i64 4, ptr nonnull %9) #5
+  call void @llvm.lifetime.start.p0(i64 4, ptr nonnull %4) #5
+  call void @llvm.var.annotation.p0.p0(ptr nonnull %4, ptr nonnull @.str, ptr nonnull @.str.2, i32 143, ptr null)
+  call void @llvm.lifetime.end.p0(i64 4, ptr nonnull %4) #5
+  call void asm sideeffect ".insn r $0, 4, 0, x0, $1, $2", "i,r,r,~{memory}"(i32 11, i32 %28, i32 %30) #5, !srcloc !20
+  %82 = or disjoint i32 %49, 8
+  %83 = getelementptr inbounds nuw half, ptr %31, i32 %82
+  %84 = getelementptr i16, ptr %83, i32 %52
+  %85 = getelementptr i16, ptr %84, i32 %54
+  %86 = load float, ptr %85, align 4, !tbaa !27
+  %87 = getelementptr inbounds nuw i16, ptr %83, i32 %56
+  %88 = load float, ptr %87, align 4, !tbaa !27
+  %89 = getelementptr inbounds nuw i16, ptr %83, i32 %58
+  %90 = load float, ptr %89, align 4, !tbaa !27
+  %91 = getelementptr inbounds nuw i16, ptr %83, i32 %59
+  %92 = load float, ptr %91, align 4, !tbaa !27
+  %93 = getelementptr inbounds nuw i8, ptr %19, i32 16
+  %94 = ptrtoint ptr %93 to i32
+  %95 = sub i32 %94, %60
+  %96 = or i32 %95, 2097152
+  %97 = call contract { float, float, float, float, float, float, float, float } asm sideeffect ".insn r $8, 1, 2, x$9, x$10, x$11", "={f0},={f1},={f2},={f3},={f4},={f5},={f6},={f7},i,i,i,i,{f24},{f25},{f26},{f27},{x11},{f0},{f1},{f2},{f3},{f4},{f5},{f6},{f7}"(i32 11, i32 0, i32 2, i32 0, float %86, float %88, float %90, float %92, i32 %96, float %74, float %75, float %76, float %77, float %78, float %79, float %80, float %81) #5, !srcloc !29
+  %98 = extractvalue { float, float, float, float, float, float, float, float } %97, 0
+  %99 = extractvalue { float, float, float, float, float, float, float, float } %97, 1
+  %100 = extractvalue { float, float, float, float, float, float, float, float } %97, 2
+  %101 = extractvalue { float, float, float, float, float, float, float, float } %97, 3
+  %102 = extractvalue { float, float, float, float, float, float, float, float } %97, 4
+  %103 = extractvalue { float, float, float, float, float, float, float, float } %97, 5
+  %104 = extractvalue { float, float, float, float, float, float, float, float } %97, 6
+  %105 = extractvalue { float, float, float, float, float, float, float, float } %97, 7
+  call void @llvm.lifetime.start.p0(i64 4, ptr nonnull %9) #5
+  call void @llvm.var.annotation.p0.p0(ptr nonnull %9, ptr nonnull @.str, ptr nonnull @.str.2, i32 122, ptr null)
+  call void @llvm.lifetime.end.p0(i64 4, ptr nonnull %9) #5
+  call void @llvm.lifetime.start.p0(i64 4, ptr nonnull %4) #5
+  call void @llvm.var.annotation.p0.p0(ptr nonnull %4, ptr nonnull @.str, ptr nonnull @.str.2, i32 143, ptr null)
+  call void @llvm.lifetime.end.p0(i64 4, ptr nonnull %4) #5
+  call void asm sideeffect ".insn r $0, 4, 0, x0, $1, $2", "i,r,r,~{memory}"(i32 11, i32 %28, i32 %30) #5, !srcloc !20
+  %106 = getelementptr inbounds nuw i8, ptr %19, i32 768
+  %107 = shl i32 %15, 3
+  %108 = and i32 %107, -32
+  %109 = getelementptr inbounds nuw float, ptr %106, i32 %108
+  %110 = and i32 %50, 1
+  %111 = shl i32 %50, 2
+  %112 = and i32 %111, -8
+  %113 = getelementptr inbounds nuw float, ptr %109, i32 %112
+  %114 = getelementptr inbounds nuw float, ptr %113, i32 %110
+  store float %98, ptr %114, align 4, !tbaa !27
+  %115 = getelementptr inbounds nuw i8, ptr %114, i32 64
+  store float %99, ptr %115, align 4, !tbaa !27
+  %116 = getelementptr inbounds nuw i8, ptr %114, i32 8
+  store float %100, ptr %116, align 4, !tbaa !27
+  %117 = getelementptr inbounds nuw i8, ptr %114, i32 72
+  store float %101, ptr %117, align 4, !tbaa !27
+  %118 = getelementptr inbounds nuw i8, ptr %114, i32 16
+  store float %102, ptr %118, align 4, !tbaa !27
+  %119 = getelementptr inbounds nuw i8, ptr %114, i32 80
+  store float %103, ptr %119, align 4, !tbaa !27
+  %120 = getelementptr inbounds nuw i8, ptr %114, i32 24
+  store float %104, ptr %120, align 4, !tbaa !27
+  %121 = getelementptr inbounds nuw i8, ptr %114, i32 88
+  store float %105, ptr %121, align 4, !tbaa !27
+  call void @llvm.lifetime.start.p0(i64 4, ptr nonnull %10) #5
+  call void @llvm.var.annotation.p0.p0(ptr nonnull %10, ptr nonnull @.str, ptr nonnull @.str.2, i32 122, ptr null)
+  call void @llvm.lifetime.end.p0(i64 4, ptr nonnull %10) #5
+  call void @llvm.lifetime.start.p0(i64 4, ptr nonnull %5) #5
+  call void @llvm.var.annotation.p0.p0(ptr nonnull %5, ptr nonnull @.str, ptr nonnull @.str.2, i32 143, ptr null)
+  call void @llvm.lifetime.end.p0(i64 4, ptr nonnull %5) #5
+  call void asm sideeffect ".insn r $0, 4, 0, x0, $1, $2", "i,r,r,~{memory}"(i32 11, i32 %28, i32 %30) #5, !srcloc !20
+  br i1 %20, label %132, label %152
+
+122:                                              ; preds = %33, %122
+  %123 = phi i32 [ %15, %33 ], [ %130, %122 ]
+  %124 = and i32 %123, 240
+  %125 = getelementptr inbounds nuw half, ptr %36, i32 %124
+  %126 = and i32 %123, 15
+  %127 = getelementptr inbounds nuw half, ptr %125, i32 %126
+  %128 = load half, ptr %127, align 2, !tbaa !22
+  %129 = getelementptr inbounds nuw half, ptr %31, i32 %123
+  store half %128, ptr %129, align 2, !tbaa !22
+  %130 = add i32 %123, %17
+  %131 = icmp ult i32 %130, 256
+  br i1 %131, label %122, label %47, !llvm.loop !30
+
+132:                                              ; preds = %47
+  %133 = getelementptr inbounds nuw i8, ptr %14, i32 16
+  %134 = load i64, ptr %133, align 8, !tbaa !31
+  %135 = trunc i64 %134 to i32
+  %136 = inttoptr i32 %135 to ptr
+  br label %142
+
+137:                                              ; preds = %142
+  call void @llvm.lifetime.start.p0(i64 4, ptr nonnull %11) #5
+  call void @llvm.var.annotation.p0.p0(ptr nonnull %11, ptr nonnull @.str, ptr nonnull @.str.2, i32 122, ptr null)
+  call void @llvm.lifetime.end.p0(i64 4, ptr nonnull %11) #5
+  call void @llvm.lifetime.start.p0(i64 4, ptr nonnull %6) #5
+  call void @llvm.var.annotation.p0.p0(ptr nonnull %6, ptr nonnull @.str, ptr nonnull @.str.2, i32 143, ptr null)
+  call void @llvm.lifetime.end.p0(i64 4, ptr nonnull %6) #5
+  call void asm sideeffect ".insn r $0, 4, 0, x0, $1, $2", "i,r,r,~{memory}"(i32 11, i32 %28, i32 %30) #5, !srcloc !20
+  %138 = getelementptr inbounds nuw i8, ptr %14, i32 24
+  %139 = load i64, ptr %138, align 8, !tbaa !32
+  %140 = trunc i64 %139 to i32
+  %141 = inttoptr i32 %140 to ptr
+  br label %160
+
+142:                                              ; preds = %132, %142
+  %143 = phi i32 [ %15, %132 ], [ %150, %142 ]
+  %144 = and i32 %143, 112
+  %145 = getelementptr inbounds nuw half, ptr %136, i32 %144
+  %146 = and i32 %143, 15
+  %147 = getelementptr inbounds nuw half, ptr %145, i32 %146
+  %148 = load half, ptr %147, align 2, !tbaa !22
+  %149 = getelementptr inbounds nuw half, ptr %19, i32 %143
+  store half %148, ptr %149, align 2, !tbaa !22
+  %150 = add i32 %143, %17
+  %151 = icmp ult i32 %150, 128
+  br i1 %151, label %142, label %137, !llvm.loop !33
+
+152:                                              ; preds = %47
+  call void @llvm.lifetime.start.p0(i64 4, ptr nonnull %11) #5
+  call void @llvm.var.annotation.p0.p0(ptr nonnull %11, ptr nonnull @.str, ptr nonnull @.str.2, i32 122, ptr null)
+  call void @llvm.lifetime.end.p0(i64 4, ptr nonnull %11) #5
+  call void @llvm.lifetime.start.p0(i64 4, ptr nonnull %6) #5
+  call void @llvm.var.annotation.p0.p0(ptr nonnull %6, ptr nonnull @.str, ptr nonnull @.str.2, i32 143, ptr null)
+  call void @llvm.lifetime.end.p0(i64 4, ptr nonnull %6) #5
+  call void asm sideeffect ".insn r $0, 4, 0, x0, $1, $2", "i,r,r,~{memory}"(i32 11, i32 %28, i32 %30) #5, !srcloc !20
+  br label %153
+
+153:                                              ; preds = %160, %152
+  br i1 %20, label %154, label %187
+
+154:                                              ; preds = %153
+  %155 = getelementptr inbounds nuw i8, ptr %14, i32 24
+  %156 = load i64, ptr %155, align 8, !tbaa !32
+  %157 = trunc i64 %156 to i32
+  %158 = inttoptr i32 %157 to ptr
+  %159 = getelementptr inbounds nuw i8, ptr %158, i32 1024
+  br label %176
+
+160:                                              ; preds = %137, %160
+  %161 = phi i32 [ %15, %137 ], [ %168, %160 ]
+  %162 = and i32 %161, 120
+  %163 = and i32 %161, 7
+  %164 = getelementptr inbounds nuw float, ptr %106, i32 %161
+  %165 = load float, ptr %164, align 4, !tbaa !27
+  %166 = getelementptr inbounds nuw float, ptr %141, i32 %162
+  %167 = getelementptr inbounds nuw float, ptr %166, i32 %163
+  store float %165, ptr %167, align 4, !tbaa !27
+  %168 = add i32 %161, %17
+  %169 = icmp ult i32 %168, 128
+  br i1 %169, label %160, label %153, !llvm.loop !34
+
+170:                                              ; preds = %176
+  %171 = getelementptr inbounds nuw i8, ptr %14, i32 24
+  %172 = load i64, ptr %171, align 8, !tbaa !32
+  %173 = trunc i64 %172 to i32
+  %174 = inttoptr i32 %173 to ptr
+  %175 = getelementptr inbounds nuw i8, ptr %174, i32 512
+  br label %188
+
+176:                                              ; preds = %154, %176
+  %177 = phi i32 [ %15, %154 ], [ %185, %176 ]
+  %178 = and i32 %177, 112
+  %179 = and i32 %177, 15
+  %180 = getelementptr inbounds nuw half, ptr %19, i32 %177
+  %181 = load half, ptr %180, align 2, !tbaa !22
+  %182 = fpext contract half %181 to float
+  %183 = getelementptr inbounds nuw float, ptr %159, i32 %178
+  %184 = getelementptr inbounds nuw float, ptr %183, i32 %179
+  store float %182, ptr %184, align 4, !tbaa !27
+  %185 = add i32 %177, %17
+  %186 = icmp ult i32 %185, 128
+  br i1 %186, label %176, label %170, !llvm.loop !35
+
+187:                                              ; preds = %188, %153
+  ret void
+
+188:                                              ; preds = %170, %188
+  %189 = phi i32 [ %15, %170 ], [ %197, %188 ]
+  %190 = and i32 %189, 112
+  %191 = and i32 %189, 15
+  %192 = getelementptr inbounds nuw half, ptr %19, i32 %189
+  %193 = load half, ptr %192, align 2, !tbaa !22
+  %194 = fpext contract half %193 to float
+  %195 = getelementptr inbounds nuw float, ptr %175, i32 %190
+  %196 = getelementptr inbounds nuw float, ptr %195, i32 %191
+  store float %194, ptr %196, align 4, !tbaa !27
+  %197 = add i32 %189, %17
+  %198 = icmp ult i32 %197, 128
+  br i1 %198, label %188, label %187, !llvm.loop !36
+}
+
+; Function Attrs: mustprogress nocallback nofree nosync nounwind willreturn memory(inaccessiblemem: readwrite)
+declare void @llvm.var.annotation.p0.p0(ptr, ptr, ptr, i32, ptr) #1
+
+; Function Attrs: mustprogress nocallback nofree nosync nounwind willreturn memory(argmem: readwrite)
+declare void @llvm.lifetime.start.p0(i64 immarg, ptr nocapture) #2
+
+; Function Attrs: mustprogress nocallback nofree nosync nounwind willreturn memory(argmem: readwrite)
+declare void @llvm.lifetime.end.p0(i64 immarg, ptr nocapture) #2
+
+; Function Attrs: nofree nosync nounwind memory(none)
+declare ptr @llvm.riscv.vx.uniform.p0.p0(ptr) #3
+
+; Function Attrs: nofree nosync nounwind memory(none)
+declare i32 @llvm.riscv.vx.uniform.i32.i32(i32) #3
+
+attributes #0 = { mustprogress nounwind "no-trapping-math"="true" "stack-protector-buffer-size"="8" "target-cpu"="generic-rv32" "target-features"="+32bit,+a,+f,+m,+relax,+xvortex,+zaamo,+zalrsc,+zicond,+zicsr,+zmmul,-b,-c,-d,-e,-experimental-sdext,-experimental-sdtrig,-experimental-smctr,-experimental-ssctr,-experimental-svukte,-experimental-xqcia,-experimental-xqciac,-experimental-xqcicli,-experimental-xqcicm,-experimental-xqcics,-experimental-xqcicsr,-experimental-xqciint,-experimental-xqcilo,-experimental-xqcilsm,-experimental-xqcisls,-experimental-zalasr,-experimental-zicfilp,-experimental-zicfiss,-experimental-zvbc32e,-experimental-zvkgs,-h,-sha,-shcounterenw,-shgatpa,-shtvala,-shvsatpa,-shvstvala,-shvstvecd,-smaia,-smcdeleg,-smcsrind,-smdbltrp,-smepmp,-smmpm,-smnpm,-smrnmi,-smstateen,-ssaia,-ssccfg,-ssccptr,-sscofpmf,-sscounterenw,-sscsrind,-ssdbltrp,-ssnpm,-sspm,-ssqosid,-ssstateen,-ssstrict,-sstc,-sstvala,-sstvecd,-ssu64xl,-supm,-svade,-svadu,-svbare,-svinval,-svnapot,-svpbmt,-svvptc,-v,-xcvalu,-xcvbi,-xcvbitmanip,-xcvelw,-xcvmac,-xcvmem,-xcvsimd,-xmipscmove,-xmipslsp,-xsfcease,-xsfvcp,-xsfvfnrclipxfqf,-xsfvfwmaccqqq,-xsfvqmaccdod,-xsfvqmaccqoq,-xsifivecdiscarddlone,-xsifivecflushdlone,-xtheadba,-xtheadbb,-xtheadbs,-xtheadcmo,-xtheadcondmov,-xtheadfmemidx,-xtheadmac,-xtheadmemidx,-xtheadmempair,-xtheadsync,-xtheadvdot,-xventanacondops,-xwchc,-za128rs,-za64rs,-zabha,-zacas,-zama16b,-zawrs,-zba,-zbb,-zbc,-zbkb,-zbkc,-zbkx,-zbs,-zca,-zcb,-zcd,-zce,-zcf,-zcmop,-zcmp,-zcmt,-zdinx,-zfa,-zfbfmin,-zfh,-zfhmin,-zfinx,-zhinx,-zhinxmin,-zic64b,-zicbom,-zicbop,-zicboz,-ziccamoa,-ziccif,-zicclsm,-ziccrse,-zicntr,-zifencei,-zihintntl,-zihintpause,-zihpm,-zimop,-zk,-zkn,-zknd,-zkne,-zknh,-zkr,-zks,-zksed,-zksh,-zkt,-ztso,-zvbb,-zvbc,-zve32f,-zve32x,-zve64d,-zve64f,-zve64x,-zvfbfmin,-zvfbfwma,-zvfh,-zvfhmin,-zvkb,-zvkg,-zvkn,-zvknc,-zvkned,-zvkng,-zvknha,-zvknhb,-zvks,-zvksc,-zvksed,-zvksg,-zvksh,-zvkt,-zvl1024b,-zvl128b,-zvl16384b,-zvl2048b,-zvl256b,-zvl32768b,-zvl32b,-zvl4096b,-zvl512b,-zvl64b,-zvl65536b,-zvl8192b" }
+attributes #1 = { mustprogress nocallback nofree nosync nounwind willreturn memory(inaccessiblemem: readwrite) }
+attributes #2 = { mustprogress nocallback nofree nosync nounwind willreturn memory(argmem: readwrite) }
+attributes #3 = { nofree nosync nounwind memory(none) }
+attributes #4 = { nounwind memory(none) }
+attributes #5 = { nounwind }
+
+!llvm.module.flags = !{!0, !1, !2, !4, !5}
+!llvm.ident = !{!6}
+
+!0 = !{i32 1, !"wchar_size", i32 4}
+!1 = !{i32 1, !"target-abi", !"ilp32f"}
+!2 = !{i32 6, !"riscv-isa", !3}
+!3 = !{!"rv32i2p1_m2p0_a2p1_f2p2_zicond1p0_zicsr2p0_zmmul1p0_zaamo1p0_zalrsc1p0_xvortex1p0"}
+!4 = !{i32 1, !"Code Model", i32 3}
+!5 = !{i32 8, !"SmallDataLimit", i32 0}
+!6 = !{!"clang version 20.1.8 (https://github.com/vortexgpgpu/llvm.git a81a5957f4060a2474ac372ff9eb98a64491aa0f)"}
+!7 = !{!8, !8, i64 0}
+!8 = !{!"p1 _ZTS10KernelArgs", !9, i64 0}
+!9 = !{!"any pointer", !10, i64 0}
+!10 = !{!"omnipotent char", !11, i64 0}
+!11 = !{!"Simple C++ TBAA"}
+!12 = !{i64 2147654170}
+!13 = !{i64 2147655324}
+!14 = !{i64 2149187290}
+!15 = !{!16, !17, i64 8}
+!16 = !{!"_ZTS10KernelArgs", !17, i64 0, !17, i64 8, !17, i64 16, !17, i64 24}
+!17 = !{!"long long", !10, i64 0}
+!18 = !{i64 2147656566}
+!19 = !{i64 2147657187}
+!20 = !{i64 42720}
+!21 = !{!16, !17, i64 0}
+!22 = !{!23, !23, i64 0}
+!23 = !{!"_Float16", !10, i64 0}
+!24 = distinct !{!24, !25}
+!25 = !{!"llvm.loop.mustprogress"}
+!26 = !{i64 2149186692}
+!27 = !{!28, !28, i64 0}
+!28 = !{!"float", !10, i64 0}
+!29 = !{i64 1266478}
+!30 = distinct !{!30, !25}
+!31 = !{!16, !17, i64 16}
+!32 = !{!16, !17, i64 24}
+!33 = distinct !{!33, !25}
+!34 = distinct !{!34, !25}
+!35 = distinct !{!35, !25}
+!36 = distinct !{!36, !25}

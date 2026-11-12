@@ -71,3 +71,9 @@ records document the November 10 migration: verified whole-file transfer from
 c00 scratch to home, followed by removal of the scratch source. Thus the
 archived tree could contain the only remaining copy and should not be deleted
 wholesale based on its name alone. This chat only read those records.
+
+Final quota check after the external cleanup: approximately 609/2048 GiB used.
+This chat did not delete other projects' archives, checkpoints or Git garbage.
+The original Triton optimization goal also completed: all forty selected
+measurements pass, the final c00 scratch cleanup651372 succeeded, and no Triton
+compute jobs remain. See optimization/summary.md for the completed evaluation.

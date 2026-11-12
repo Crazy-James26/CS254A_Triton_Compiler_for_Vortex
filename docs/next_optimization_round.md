@@ -1,7 +1,9 @@
-# R6 working draft
+# Next optimization round — R6
 
-Status: proposed continuation; finalize after R5's last 1024 measurements.
-R1–R5 acceptance remains in doc/optimization_goals.md.
+Status: proposed continuation after all five R1–R5 gates passed. No R6
+implementation or timing is claimed. The baseline is the frozen forty-result
+evaluation in reports/optimization; R1–R5 acceptance remains in
+doc/optimization_goals.md.
 
 ## T1: remove intermediate A storage in readonly loops
 
@@ -32,7 +34,7 @@ is observed elsewhere. The pinned fragment mapping packs two FP16 values per
 register; derive it from vx_tensor.h rather than assuming row/column lane order.
 
 Evaluate BK16/32/64 on masked and aligned cases, then freeze settings before
-GEMM1024. Target at least 20% fewer cycles versus the R5 T1 configuration, with
+GEMM1024. Target at least 20% fewer cycles versus R5's 1839374799 T1 cycles, with
 unchanged tensor work and ordinary-load semantics. Include an observer and an
 intervening-write regression before performance claims.
 
@@ -76,6 +78,12 @@ full-output T2 algorithm, then compare cycles at S128/512/1024. Preserve the
 existing FP16 P / FP32 state rounding and all causal/tail checks. Do not infer
 overlap percentage from source ordering or event counts.
 
+At S1024D128/BN8, eliminating the output split should reduce tensor micro-ops
+from 102236160 to 68157440 and DMA transfers from 134144 to 67072. Check those
+counts before claiming a pipeline gain. Target at least 25% fewer cycles than
+R5's 1829749183; separately compare against T2's 1040594288 at equal work and
+tiles. These are proposed acceptance targets, not measured R6 outcomes.
+
 ## RTL calibration
 
 Resolve the generated-C++ bounds failures with a pinned tool/source repair and
@@ -84,4 +92,9 @@ through RTL, checking outputs and counter definitions. Document SimX/RTL cycle
 differences before making board-latency claims. An installed simulator or a
 successful build alone does not satisfy numerical RTL validation.
 
-R6's final priorities and quantitative targets will cite R5's complete results.
+Priority is T1 instruction/staging cost, T3's duplicated attention work, then
+T2 overhead and layout refinement while retaining its stronger control.
+Use the existing masked, alias/observer, zero/odd/even-loop and precision checks
+before larger timing runs. Freeze tuning on small cases before testing 1024.
+RTL calibration remains a separate evidence milestone; it does not replace
+the matched SimX comparisons above.

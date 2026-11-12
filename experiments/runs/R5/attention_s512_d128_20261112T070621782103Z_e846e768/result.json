@@ -1,0 +1,165 @@
+{
+  "run_id": "attention_s512_d128_20261112T070621782103Z_e846e768",
+  "phase": "R5",
+  "case_id": "attention_s512_d128",
+  "workload": "attention",
+  "shape": {
+    "B": 1,
+    "H": 8,
+    "S": 512,
+    "D": 128,
+    "causal": true
+  },
+  "dtype": "fp16_accfp32",
+  "implementation": "triton_t3",
+  "layout": "BHSD",
+  "algorithm": "streaming_online",
+  "attention_config": "full_fast",
+  "intermediate_precision": {
+    "scores": "fp32",
+    "probabilities": "fp16"
+  },
+  "requested_timeout_seconds": 13800.0,
+  "tuning": {
+    "gemm_bk": 16,
+    "reuse_local_buffers": true,
+    "pack_dot_b": false,
+    "direct_b_views": true,
+    "relax_readonly_sync": true,
+    "attention_layout": "k_major",
+    "attention_bn": 8,
+    "attention_bo": 64,
+    "wgmma_nrc": 16
+  },
+  "seed": 0,
+  "pattern": "random",
+  "repeat": 0,
+  "warmup": false,
+  "simulator": "simx_timed",
+  "vortex_commit": "942e381aadd9660128470dc5c0d18ad27d7e0a4b",
+  "triton_commit": "d654e0f2d91f07496454e0fcbec2a9b97df37d47",
+  "backend_commit": "59c1cf0d2f0d3a32c5fda4a506a7817f0ab2fa43",
+  "source_sha256": "62e1f3fa037aecfe98d34f3b34aa9a03eeede9470fcc64b29b71fbbaacd1fad2",
+  "hw_config_hash": "ba3b1f94afaf5aec1133102ae9dd5b6ebd657a6a6e775d082e8956d0d352b851",
+  "node": "c04",
+  "job_id": "646861",
+  "resume_key": "[\"R5\", \"timed\", \"full_fast\", {\"gemm_bk\": 16, \"reuse_local_buffers\": true, \"pack_dot_b\": false, \"direct_b_views\": true, \"relax_readonly_sync\": true, \"attention_layout\": \"k_major\", \"attention_bn\": 8, \"attention_bo\": 64, \"wgmma_nrc\": 16}, \"attention_s512_d128\", \"triton_t3\", \"random\", 0, 0, \"ba3b1f94afaf5aec1133102ae9dd5b6ebd657a6a6e775d082e8956d0d352b851\", \"62e1f3fa037aecfe98d34f3b34aa9a03eeede9470fcc64b29b71fbbaacd1fad2\"]",
+  "status": "PASS",
+  "correctness": {
+    "passed": true,
+    "max_abs_error": 7.195255890052321e-05,
+    "max_rel_error": 110.86230387591378,
+    "nrmse": 0.00013765491077236735,
+    "atol": 0.003,
+    "rtol": 0.003
+  },
+  "performance": {
+    "device_cycles": 473688842,
+    "retired_instructions": 175184230,
+    "tcu_utilization": null,
+    "dxa_utilization": null,
+    "compile_time_ms": 1521.0985830053687,
+    "simulator_wall_time_ms": 1090788.7063138187,
+    "tcu_retired_uops": 25952256,
+    "lsu_retired_traces": 39306332,
+    "dxa_transfers": 34304,
+    "dxa_gmem_reads": 843776,
+    "dxa_lmem_writes": 9224192
+  },
+  "artifacts": {
+    "log": "/home/jameszhang23/CS254/Triton_2_Vortex_Compiler/experiments/runs/R5/attention_s512_d128_20261112T070621782103Z_e846e768/run.log",
+    "binary": "/home/jameszhang23/CS254/Triton_2_Vortex_Compiler/experiments/runs/R5/attention_s512_d128_20261112T070621782103Z_e846e768/attention.vxbin"
+  },
+  "reference_wall_time_ms": 46.13354988396168,
+  "command": [
+    "/scratch/jameszhang23/Triton_2_Vortex_Compiler/node-env/venv/bin/python",
+    "/home/jameszhang23/CS254/Triton_2_Vortex_Compiler/benchmarks/triton_worker.py",
+    "--case-json",
+    "/scratch/jameszhang23/Triton_2_Vortex_Compiler/opt-646861/cases/attention_s512_d128_20261112T070621782103Z_e846e768/case.json",
+    "--work",
+    "/scratch/jameszhang23/Triton_2_Vortex_Compiler/opt-646861/cases/attention_s512_d128_20261112T070621782103Z_e846e768",
+    "--logs",
+    "/home/jameszhang23/CS254/Triton_2_Vortex_Compiler/experiments/runs/R5/attention_s512_d128_20261112T070621782103Z_e846e768",
+    "--implementation",
+    "triton_t3",
+    "--attention-config",
+    "full_fast",
+    "--gemm-bk",
+    "16",
+    "--reuse-local-buffers",
+    "--direct-b-views",
+    "--relax-readonly-sync",
+    "--attention-layout",
+    "k_major",
+    "--attention-bn",
+    "8",
+    "--attention-bo",
+    "64",
+    "--wgmma-nrc",
+    "16"
+  ],
+  "cwd": "/scratch/jameszhang23/Triton_2_Vortex_Compiler/opt-646861/cases/attention_s512_d128_20261112T070621782103Z_e846e768",
+  "returncode": 0,
+  "process_wall_time_ms": 1092870.607752353,
+  "compiler_metrics": {
+    "compile_time_ms": 1521.0985830053687,
+    "code_size_bytes": 8576,
+    "compilation_hash": "8d68c5cd4baee45a7f01bcf33df4ede7dcb630104408baab92a41cf38f28da0b",
+    "shared_bytes": 16064,
+    "tile": {
+      "BM": 16,
+      "BN": 8,
+      "BO": 64
+    },
+    "warp_count": 4,
+    "cache_policy": "shared_within_slurm_job",
+    "cache_directory": "/scratch/jameszhang23/Triton_2_Vortex_Compiler/opt-646861/triton-cache",
+    "compiler_options": {
+      "enable_wgmma": true,
+      "enable_dxa": true,
+      "num_stages": 2,
+      "reuse_local_buffers": true,
+      "pack_dot_b": false,
+      "direct_b_views": true,
+      "relax_readonly_sync": true,
+      "wgmma_nrc": 16,
+      "enable_fast_math": true
+    },
+    "pipelined_loops": [
+      {
+        "stages": 2,
+        "slots": [
+          1,
+          2
+        ],
+        "loop": "v_32_3_index"
+      }
+    ],
+    "wgmma_static_instructions": 2,
+    "wgmma_formats": [
+      {
+        "nrc": 8,
+        "uops_per_warp_instruction": 16
+      },
+      {
+        "nrc": 16,
+        "uops_per_warp_instruction": 32
+      }
+    ],
+    "expected_tcu_retired_uops": 25952256,
+    "device_cycles": 473688842,
+    "retired_instructions": 175184230,
+    "tcu_retired_uops": 25952256,
+    "lsu_retired_traces": 39306332,
+    "dxa_transfers": 34304,
+    "dxa_gmem_reads": 843776,
+    "dxa_lmem_writes": 9224192,
+    "driver_wall_time_ms": 1090788.7063138187,
+    "expected_dxa_transfers": 34304
+  },
+  "input_sha256": {
+    "q": "0d76d966181d6932070a21e745b5e59b505d8cec1d3f28dc5ec9e5e6a5039498",
+    "k": "d44849fb62bb2d7ae63eecc89f50149fb2f4ac1df2fa1c54175f02398aa51050",
+    "v": "6e7f9ba5cfd8360271dfa7b3b59bab3f6b7e2960072d23d574b52209420e5759"
+  }
+}
