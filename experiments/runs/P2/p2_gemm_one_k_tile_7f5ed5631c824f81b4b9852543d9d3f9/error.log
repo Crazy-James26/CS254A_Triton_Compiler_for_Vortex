@@ -1,0 +1,35 @@
+Traceback (most recent call last):
+  File "/home/jameszhang23/CS254/Triton_2_Vortex_Compiler/tests/compiler/test_end_to_end.py", line 38, in compile_and_run
+    compiled = triton.compile(ASTSource(function, signature, constexprs=constants),
+  File "/scratch/jameszhang23/Triton_2_Vortex_Compiler/frontend-643911/venv/lib/python3.10/site-packages/triton/compiler/compiler.py", line 284, in compile
+    next_module = compile_ir(module, metadata)
+  File "/scratch/jameszhang23/Triton_2_Vortex_Compiler/frontend-643911/venv/lib/python3.10/site-packages/triton/backends/vortex/compiler.py", line 139, in make_llir
+    cls.run_tool([str(tools/'llvm-vortex/bin/clang++'), *cls.flags(), '-std=c++17',
+  File "/scratch/jameszhang23/Triton_2_Vortex_Compiler/frontend-643911/venv/lib/python3.10/site-packages/triton/backends/vortex/compiler.py", line 127, in run_tool
+    raise RuntimeError(f'Vortex tool failed ({result.returncode}), artifacts: {directory}\n{result.stderr}')
+RuntimeError: Vortex tool failed (1), artifacts: /scratch/jameszhang23/Triton_2_Vortex_Compiler/p2-644061/compile/compile_4sizbh4b
+/scratch/jameszhang23/Triton_2_Vortex_Compiler/p2-644061/compile/compile_4sizbh4b/kernel.cpp:43:10: error: use of bitwise '&' with boolean operands [-Werror,-Wbitwise-instead-of-logical]
+   43 |     if (((((uint32_t(blockIdx.x) * 16) + (((i)/8%16)+0)) < arg->a3) & (((uint32_t(blockIdx.y) * 8) + (((i)/1%8)+0)) < arg->a4))) *(((reinterpret_cast<float*>(uintptr_t(arg->a2))+(((uint32_t(blockIdx.x) * 16) + (((i)/8%16)+0)) * arg->a4))+((uint32_t(blockIdx.y) * 8) + (((i)/1%8)+0)))) = v_43[((((i)/8%16))*8+(((i)/1%8))*1)];
+      |         ~^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+      |                                                                     &&
+/scratch/jameszhang23/Triton_2_Vortex_Compiler/p2-644061/compile/compile_4sizbh4b/kernel.cpp:43:10: note: cast one or both operands to int to silence this warning
+/scratch/jameszhang23/Triton_2_Vortex_Compiler/p2-644061/compile/compile_4sizbh4b/kernel.cpp:26:127: error: comparison of integers of different signs: 'uint32_t' (aka 'unsigned int') and 'int32_t' (aka 'int') [-Werror,-Wsign-compare]
+   26 |     v_26[((((i)/16%16))*16+(((i)/1%16))*1)] = (((((uint32_t(blockIdx.x) * 16) + (((i)/16%16)+0)) < arg->a3) & ((((i)/1%16)+0) < arg->a5)) ? *(((reinterpret_cast<_Float16*>(uintptr_t(arg->a0))+(((uint32_t(blockIdx.x) * 16) + (((i)/16%16)+0)) * arg->a5))+(((i)/1%16)+0))) : 0.000000e+00);
+      |                                                                                                                 ~~~~~~~~~~~~  ^ ~~~~~~~
+/scratch/jameszhang23/Triton_2_Vortex_Compiler/p2-644061/compile/compile_4sizbh4b/kernel.cpp:26:98: error: comparison of integers of different signs: 'uint32_t' (aka 'unsigned int') and 'int32_t' (aka 'int') [-Werror,-Wsign-compare]
+   26 |     v_26[((((i)/16%16))*16+(((i)/1%16))*1)] = (((((uint32_t(blockIdx.x) * 16) + (((i)/16%16)+0)) < arg->a3) & ((((i)/1%16)+0) < arg->a5)) ? *(((reinterpret_cast<_Float16*>(uintptr_t(arg->a0))+(((uint32_t(blockIdx.x) * 16) + (((i)/16%16)+0)) * arg->a5))+(((i)/1%16)+0))) : 0.000000e+00);
+      |                                                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~  ^ ~~~~~~~
+/scratch/jameszhang23/Triton_2_Vortex_Compiler/p2-644061/compile/compile_4sizbh4b/kernel.cpp:31:121: error: comparison of integers of different signs: 'uint32_t' (aka 'unsigned int') and 'int32_t' (aka 'int') [-Werror,-Wsign-compare]
+   31 |     v_42[((((i)/8%16))*8+(((i)/1%8))*1)] = ((((((i)/8%16)+0) < arg->a5) & (((uint32_t(blockIdx.y) * 8) + (((i)/1%8)+0)) < arg->a4)) ? *(((reinterpret_cast<_Float16*>(uintptr_t(arg->a1))+((((i)/8%16)+0) * arg->a4))+((uint32_t(blockIdx.y) * 8) + (((i)/1%8)+0)))) : 0.000000e+00);
+      |                                                                             ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~  ^ ~~~~~~~
+/scratch/jameszhang23/Triton_2_Vortex_Compiler/p2-644061/compile/compile_4sizbh4b/kernel.cpp:31:62: error: comparison of integers of different signs: 'uint32_t' (aka 'unsigned int') and 'int32_t' (aka 'int') [-Werror,-Wsign-compare]
+   31 |     v_42[((((i)/8%16))*8+(((i)/1%8))*1)] = ((((((i)/8%16)+0) < arg->a5) & (((uint32_t(blockIdx.y) * 8) + (((i)/1%8)+0)) < arg->a4)) ? *(((reinterpret_cast<_Float16*>(uintptr_t(arg->a1))+((((i)/8%16)+0) * arg->a4))+((uint32_t(blockIdx.y) * 8) + (((i)/1%8)+0)))) : 0.000000e+00);
+      |                                                ~~~~~~~~~~~~  ^ ~~~~~~~
+/scratch/jameszhang23/Triton_2_Vortex_Compiler/p2-644061/compile/compile_4sizbh4b/kernel.cpp:43:117: error: comparison of integers of different signs: 'uint32_t' (aka 'unsigned int') and 'int32_t' (aka 'int') [-Werror,-Wsign-compare]
+   43 |     if (((((uint32_t(blockIdx.x) * 16) + (((i)/8%16)+0)) < arg->a3) & (((uint32_t(blockIdx.y) * 8) + (((i)/1%8)+0)) < arg->a4))) *(((reinterpret_cast<float*>(uintptr_t(arg->a2))+(((uint32_t(blockIdx.x) * 16) + (((i)/8%16)+0)) * arg->a4))+((uint32_t(blockIdx.y) * 8) + (((i)/1%8)+0)))) = v_43[((((i)/8%16))*8+(((i)/1%8))*1)];
+      |                                                                         ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~  ^ ~~~~~~~
+/scratch/jameszhang23/Triton_2_Vortex_Compiler/p2-644061/compile/compile_4sizbh4b/kernel.cpp:43:58: error: comparison of integers of different signs: 'uint32_t' (aka 'unsigned int') and 'int32_t' (aka 'int') [-Werror,-Wsign-compare]
+   43 |     if (((((uint32_t(blockIdx.x) * 16) + (((i)/8%16)+0)) < arg->a3) & (((uint32_t(blockIdx.y) * 8) + (((i)/1%8)+0)) < arg->a4))) *(((reinterpret_cast<float*>(uintptr_t(arg->a2))+(((uint32_t(blockIdx.x) * 16) + (((i)/8%16)+0)) * arg->a4))+((uint32_t(blockIdx.y) * 8) + (((i)/1%8)+0)))) = v_43[((((i)/8%16))*8+(((i)/1%8))*1)];
+      |            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~  ^ ~~~~~~~
+7 errors generated.
+

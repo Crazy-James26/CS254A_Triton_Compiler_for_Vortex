@@ -211,3 +211,23 @@ P6 must complete their coverage and final measurement requirements.
 
 Next action: inspect the pinned Triton backend/IR APIs, define the minimal kernel
 ABI and SIMT mapping, implement real source-to-Vortex copy/vector-add first.
+
+## IR-008 — Initial true Triton compiler path
+
+Objective: implement source-to-Vortex compilation with a real external backend,
+rather than treating native kernels as compiled Triton output.
+
+Implementation: target/options/stage registration; version-pinned TTIR parsing
+and cooperative SIMT C++ emission; Vortex LLVM 20 subprocess pipeline including
+startup discovery, bare-metal link and vxbin packing; ctypes v2 runtime driver.
+Initial tests use genuine @triton.jit copy, vector-add, affine, 3D grid/masking
+and a masked 19×13 by 13×11 GEMM. TTIR pure expressions stay symbolic; only
+loads/dot results use local storage. This direct TTIR route has no TTGIR stage.
+
+Validation: first job 644061 registered the target and generated C++ for all
+six kernels. All stopped during C++ compilation with signed/unsigned comparison
+diagnostics. P2 remains IN_PROGRESS, and no device-execution claim is made.
+
+Diagnosis/next action: preserve TTIR's typed signed comparisons through deferred
+C++ expressions and explicit wrapping integer arithmetic, then retry in ordered
+fail-fast tests. Preserve failed sources/commands/cache output from scratch.

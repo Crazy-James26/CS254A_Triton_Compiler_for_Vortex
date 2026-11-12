@@ -1,0 +1,175 @@
+test_copy_and_tail (__main__.EndToEnd) ... ERROR
+test_empty_mask (__main__.EndToEnd) ... ERROR
+test_inplace_affine (__main__.EndToEnd) ... ERROR
+test_masked_gemm (__main__.EndToEnd) ... ERROR
+test_three_dimensional_grid (__main__.EndToEnd) ... ERROR
+test_vector_add (__main__.EndToEnd) ... ERROR
+
+======================================================================
+ERROR: test_copy_and_tail (__main__.EndToEnd)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/jameszhang23/CS254/Triton_2_Vortex_Compiler/tests/compiler/test_end_to_end.py", line 70, in test_copy_and_tail
+    self.compile_and_run(copy_kernel, dict(x='*fp32', y='*fp32', count='i32', BLOCK='constexpr'),
+  File "/home/jameszhang23/CS254/Triton_2_Vortex_Compiler/tests/compiler/test_end_to_end.py", line 38, in compile_and_run
+    compiled = triton.compile(ASTSource(function, signature, constexprs=constants),
+  File "/scratch/jameszhang23/Triton_2_Vortex_Compiler/frontend-643911/venv/lib/python3.10/site-packages/triton/compiler/compiler.py", line 284, in compile
+    next_module = compile_ir(module, metadata)
+  File "/scratch/jameszhang23/Triton_2_Vortex_Compiler/frontend-643911/venv/lib/python3.10/site-packages/triton/backends/vortex/compiler.py", line 139, in make_llir
+    cls.run_tool([str(tools/'llvm-vortex/bin/clang++'), *cls.flags(), '-std=c++17',
+  File "/scratch/jameszhang23/Triton_2_Vortex_Compiler/frontend-643911/venv/lib/python3.10/site-packages/triton/backends/vortex/compiler.py", line 127, in run_tool
+    raise RuntimeError(f'Vortex tool failed ({result.returncode}), artifacts: {directory}\n{result.stderr}')
+RuntimeError: Vortex tool failed (1), artifacts: /scratch/jameszhang23/Triton_2_Vortex_Compiler/p2-644061/compile/compile_s2f3400j
+/scratch/jameszhang23/Triton_2_Vortex_Compiler/p2-644061/compile/compile_s2f3400j/kernel.cpp:20:78: error: comparison of integers of different signs: 'uint32_t' (aka 'unsigned int') and 'int32_t' (aka 'int') [-Werror,-Wsign-compare]
+   20 |     v_9[((((i)/1%32))*1)] = ((((uint32_t(blockIdx.x) * 32) + (((i)/1%32)+0)) < arg->a2) ? *((reinterpret_cast<float*>(uintptr_t(arg->a0))+((uint32_t(blockIdx.x) * 32) + (((i)/1%32)+0)))) : 0.000000e+00f);
+      |                                ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~  ^ ~~~~~~~
+/scratch/jameszhang23/Triton_2_Vortex_Compiler/p2-644061/compile/compile_s2f3400j/kernel.cpp:24:57: error: comparison of integers of different signs: 'uint32_t' (aka 'unsigned int') and 'int32_t' (aka 'int') [-Werror,-Wsign-compare]
+   24 |     if ((((uint32_t(blockIdx.x) * 32) + (((i)/1%32)+0)) < arg->a2)) *((reinterpret_cast<float*>(uintptr_t(arg->a1))+((uint32_t(blockIdx.x) * 32) + (((i)/1%32)+0)))) = v_9[((((i)/1%32))*1)];
+      |           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~  ^ ~~~~~~~
+2 errors generated.
+
+
+======================================================================
+ERROR: test_empty_mask (__main__.EndToEnd)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/jameszhang23/CS254/Triton_2_Vortex_Compiler/tests/compiler/test_end_to_end.py", line 76, in test_empty_mask
+    self.compile_and_run(copy_kernel, dict(x='*fp32', y='*fp32', count='i32', BLOCK='constexpr'),
+  File "/home/jameszhang23/CS254/Triton_2_Vortex_Compiler/tests/compiler/test_end_to_end.py", line 38, in compile_and_run
+    compiled = triton.compile(ASTSource(function, signature, constexprs=constants),
+  File "/scratch/jameszhang23/Triton_2_Vortex_Compiler/frontend-643911/venv/lib/python3.10/site-packages/triton/compiler/compiler.py", line 284, in compile
+    next_module = compile_ir(module, metadata)
+  File "/scratch/jameszhang23/Triton_2_Vortex_Compiler/frontend-643911/venv/lib/python3.10/site-packages/triton/backends/vortex/compiler.py", line 139, in make_llir
+    cls.run_tool([str(tools/'llvm-vortex/bin/clang++'), *cls.flags(), '-std=c++17',
+  File "/scratch/jameszhang23/Triton_2_Vortex_Compiler/frontend-643911/venv/lib/python3.10/site-packages/triton/backends/vortex/compiler.py", line 127, in run_tool
+    raise RuntimeError(f'Vortex tool failed ({result.returncode}), artifacts: {directory}\n{result.stderr}')
+RuntimeError: Vortex tool failed (1), artifacts: /scratch/jameszhang23/Triton_2_Vortex_Compiler/p2-644061/compile/compile_w31p1xsq
+/scratch/jameszhang23/Triton_2_Vortex_Compiler/p2-644061/compile/compile_w31p1xsq/kernel.cpp:20:78: error: comparison of integers of different signs: 'uint32_t' (aka 'unsigned int') and 'int32_t' (aka 'int') [-Werror,-Wsign-compare]
+   20 |     v_9[((((i)/1%32))*1)] = ((((uint32_t(blockIdx.x) * 32) + (((i)/1%32)+0)) < arg->a2) ? *((reinterpret_cast<float*>(uintptr_t(arg->a0))+((uint32_t(blockIdx.x) * 32) + (((i)/1%32)+0)))) : 0.000000e+00f);
+      |                                ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~  ^ ~~~~~~~
+/scratch/jameszhang23/Triton_2_Vortex_Compiler/p2-644061/compile/compile_w31p1xsq/kernel.cpp:24:57: error: comparison of integers of different signs: 'uint32_t' (aka 'unsigned int') and 'int32_t' (aka 'int') [-Werror,-Wsign-compare]
+   24 |     if ((((uint32_t(blockIdx.x) * 32) + (((i)/1%32)+0)) < arg->a2)) *((reinterpret_cast<float*>(uintptr_t(arg->a1))+((uint32_t(blockIdx.x) * 32) + (((i)/1%32)+0)))) = v_9[((((i)/1%32))*1)];
+      |           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~  ^ ~~~~~~~
+2 errors generated.
+
+
+======================================================================
+ERROR: test_inplace_affine (__main__.EndToEnd)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/jameszhang23/CS254/Triton_2_Vortex_Compiler/tests/compiler/test_end_to_end.py", line 89, in test_inplace_affine
+    self.compile_and_run(affine, dict(x='*fp32', output='*fp32', count='i32', BLOCK='constexpr'),
+  File "/home/jameszhang23/CS254/Triton_2_Vortex_Compiler/tests/compiler/test_end_to_end.py", line 38, in compile_and_run
+    compiled = triton.compile(ASTSource(function, signature, constexprs=constants),
+  File "/scratch/jameszhang23/Triton_2_Vortex_Compiler/frontend-643911/venv/lib/python3.10/site-packages/triton/compiler/compiler.py", line 284, in compile
+    next_module = compile_ir(module, metadata)
+  File "/scratch/jameszhang23/Triton_2_Vortex_Compiler/frontend-643911/venv/lib/python3.10/site-packages/triton/backends/vortex/compiler.py", line 139, in make_llir
+    cls.run_tool([str(tools/'llvm-vortex/bin/clang++'), *cls.flags(), '-std=c++17',
+  File "/scratch/jameszhang23/Triton_2_Vortex_Compiler/frontend-643911/venv/lib/python3.10/site-packages/triton/backends/vortex/compiler.py", line 127, in run_tool
+    raise RuntimeError(f'Vortex tool failed ({result.returncode}), artifacts: {directory}\n{result.stderr}')
+RuntimeError: Vortex tool failed (1), artifacts: /scratch/jameszhang23/Triton_2_Vortex_Compiler/p2-644061/compile/compile_vw1b2vs0
+/scratch/jameszhang23/Triton_2_Vortex_Compiler/p2-644061/compile/compile_vw1b2vs0/kernel.cpp:20:78: error: comparison of integers of different signs: 'uint32_t' (aka 'unsigned int') and 'int32_t' (aka 'int') [-Werror,-Wsign-compare]
+   20 |     v_9[((((i)/1%32))*1)] = ((((uint32_t(blockIdx.x) * 32) + (((i)/1%32)+0)) < arg->a2) ? *((reinterpret_cast<float*>(uintptr_t(arg->a0))+((uint32_t(blockIdx.x) * 32) + (((i)/1%32)+0)))) : 0.000000e+00f);
+      |                                ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~  ^ ~~~~~~~
+/scratch/jameszhang23/Triton_2_Vortex_Compiler/p2-644061/compile/compile_vw1b2vs0/kernel.cpp:24:57: error: comparison of integers of different signs: 'uint32_t' (aka 'unsigned int') and 'int32_t' (aka 'int') [-Werror,-Wsign-compare]
+   24 |     if ((((uint32_t(blockIdx.x) * 32) + (((i)/1%32)+0)) < arg->a2)) *((reinterpret_cast<float*>(uintptr_t(arg->a1))+((uint32_t(blockIdx.x) * 32) + (((i)/1%32)+0)))) = ((v_9[((((i)/1%32))*1)] * 1.500000e+00f) + 2.000000e+00f);
+      |           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~  ^ ~~~~~~~
+2 errors generated.
+
+
+======================================================================
+ERROR: test_masked_gemm (__main__.EndToEnd)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/jameszhang23/CS254/Triton_2_Vortex_Compiler/tests/compiler/test_end_to_end.py", line 104, in test_masked_gemm
+    self.compile_and_run(gemm_one_k_tile, signature, dict(BM=16, BN=8, BK=16),
+  File "/home/jameszhang23/CS254/Triton_2_Vortex_Compiler/tests/compiler/test_end_to_end.py", line 38, in compile_and_run
+    compiled = triton.compile(ASTSource(function, signature, constexprs=constants),
+  File "/scratch/jameszhang23/Triton_2_Vortex_Compiler/frontend-643911/venv/lib/python3.10/site-packages/triton/compiler/compiler.py", line 284, in compile
+    next_module = compile_ir(module, metadata)
+  File "/scratch/jameszhang23/Triton_2_Vortex_Compiler/frontend-643911/venv/lib/python3.10/site-packages/triton/backends/vortex/compiler.py", line 139, in make_llir
+    cls.run_tool([str(tools/'llvm-vortex/bin/clang++'), *cls.flags(), '-std=c++17',
+  File "/scratch/jameszhang23/Triton_2_Vortex_Compiler/frontend-643911/venv/lib/python3.10/site-packages/triton/backends/vortex/compiler.py", line 127, in run_tool
+    raise RuntimeError(f'Vortex tool failed ({result.returncode}), artifacts: {directory}\n{result.stderr}')
+RuntimeError: Vortex tool failed (1), artifacts: /scratch/jameszhang23/Triton_2_Vortex_Compiler/p2-644061/compile/compile_4sizbh4b
+/scratch/jameszhang23/Triton_2_Vortex_Compiler/p2-644061/compile/compile_4sizbh4b/kernel.cpp:43:10: error: use of bitwise '&' with boolean operands [-Werror,-Wbitwise-instead-of-logical]
+   43 |     if (((((uint32_t(blockIdx.x) * 16) + (((i)/8%16)+0)) < arg->a3) & (((uint32_t(blockIdx.y) * 8) + (((i)/1%8)+0)) < arg->a4))) *(((reinterpret_cast<float*>(uintptr_t(arg->a2))+(((uint32_t(blockIdx.x) * 16) + (((i)/8%16)+0)) * arg->a4))+((uint32_t(blockIdx.y) * 8) + (((i)/1%8)+0)))) = v_43[((((i)/8%16))*8+(((i)/1%8))*1)];
+      |         ~^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+      |                                                                     &&
+/scratch/jameszhang23/Triton_2_Vortex_Compiler/p2-644061/compile/compile_4sizbh4b/kernel.cpp:43:10: note: cast one or both operands to int to silence this warning
+/scratch/jameszhang23/Triton_2_Vortex_Compiler/p2-644061/compile/compile_4sizbh4b/kernel.cpp:26:127: error: comparison of integers of different signs: 'uint32_t' (aka 'unsigned int') and 'int32_t' (aka 'int') [-Werror,-Wsign-compare]
+   26 |     v_26[((((i)/16%16))*16+(((i)/1%16))*1)] = (((((uint32_t(blockIdx.x) * 16) + (((i)/16%16)+0)) < arg->a3) & ((((i)/1%16)+0) < arg->a5)) ? *(((reinterpret_cast<_Float16*>(uintptr_t(arg->a0))+(((uint32_t(blockIdx.x) * 16) + (((i)/16%16)+0)) * arg->a5))+(((i)/1%16)+0))) : 0.000000e+00);
+      |                                                                                                                 ~~~~~~~~~~~~  ^ ~~~~~~~
+/scratch/jameszhang23/Triton_2_Vortex_Compiler/p2-644061/compile/compile_4sizbh4b/kernel.cpp:26:98: error: comparison of integers of different signs: 'uint32_t' (aka 'unsigned int') and 'int32_t' (aka 'int') [-Werror,-Wsign-compare]
+   26 |     v_26[((((i)/16%16))*16+(((i)/1%16))*1)] = (((((uint32_t(blockIdx.x) * 16) + (((i)/16%16)+0)) < arg->a3) & ((((i)/1%16)+0) < arg->a5)) ? *(((reinterpret_cast<_Float16*>(uintptr_t(arg->a0))+(((uint32_t(blockIdx.x) * 16) + (((i)/16%16)+0)) * arg->a5))+(((i)/1%16)+0))) : 0.000000e+00);
+      |                                                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~  ^ ~~~~~~~
+/scratch/jameszhang23/Triton_2_Vortex_Compiler/p2-644061/compile/compile_4sizbh4b/kernel.cpp:31:121: error: comparison of integers of different signs: 'uint32_t' (aka 'unsigned int') and 'int32_t' (aka 'int') [-Werror,-Wsign-compare]
+   31 |     v_42[((((i)/8%16))*8+(((i)/1%8))*1)] = ((((((i)/8%16)+0) < arg->a5) & (((uint32_t(blockIdx.y) * 8) + (((i)/1%8)+0)) < arg->a4)) ? *(((reinterpret_cast<_Float16*>(uintptr_t(arg->a1))+((((i)/8%16)+0) * arg->a4))+((uint32_t(blockIdx.y) * 8) + (((i)/1%8)+0)))) : 0.000000e+00);
+      |                                                                             ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~  ^ ~~~~~~~
+/scratch/jameszhang23/Triton_2_Vortex_Compiler/p2-644061/compile/compile_4sizbh4b/kernel.cpp:31:62: error: comparison of integers of different signs: 'uint32_t' (aka 'unsigned int') and 'int32_t' (aka 'int') [-Werror,-Wsign-compare]
+   31 |     v_42[((((i)/8%16))*8+(((i)/1%8))*1)] = ((((((i)/8%16)+0) < arg->a5) & (((uint32_t(blockIdx.y) * 8) + (((i)/1%8)+0)) < arg->a4)) ? *(((reinterpret_cast<_Float16*>(uintptr_t(arg->a1))+((((i)/8%16)+0) * arg->a4))+((uint32_t(blockIdx.y) * 8) + (((i)/1%8)+0)))) : 0.000000e+00);
+      |                                                ~~~~~~~~~~~~  ^ ~~~~~~~
+/scratch/jameszhang23/Triton_2_Vortex_Compiler/p2-644061/compile/compile_4sizbh4b/kernel.cpp:43:117: error: comparison of integers of different signs: 'uint32_t' (aka 'unsigned int') and 'int32_t' (aka 'int') [-Werror,-Wsign-compare]
+   43 |     if (((((uint32_t(blockIdx.x) * 16) + (((i)/8%16)+0)) < arg->a3) & (((uint32_t(blockIdx.y) * 8) + (((i)/1%8)+0)) < arg->a4))) *(((reinterpret_cast<float*>(uintptr_t(arg->a2))+(((uint32_t(blockIdx.x) * 16) + (((i)/8%16)+0)) * arg->a4))+((uint32_t(blockIdx.y) * 8) + (((i)/1%8)+0)))) = v_43[((((i)/8%16))*8+(((i)/1%8))*1)];
+      |                                                                         ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~  ^ ~~~~~~~
+/scratch/jameszhang23/Triton_2_Vortex_Compiler/p2-644061/compile/compile_4sizbh4b/kernel.cpp:43:58: error: comparison of integers of different signs: 'uint32_t' (aka 'unsigned int') and 'int32_t' (aka 'int') [-Werror,-Wsign-compare]
+   43 |     if (((((uint32_t(blockIdx.x) * 16) + (((i)/8%16)+0)) < arg->a3) & (((uint32_t(blockIdx.y) * 8) + (((i)/1%8)+0)) < arg->a4))) *(((reinterpret_cast<float*>(uintptr_t(arg->a2))+(((uint32_t(blockIdx.x) * 16) + (((i)/8%16)+0)) * arg->a4))+((uint32_t(blockIdx.y) * 8) + (((i)/1%8)+0)))) = v_43[((((i)/8%16))*8+(((i)/1%8))*1)];
+      |            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~  ^ ~~~~~~~
+7 errors generated.
+
+
+======================================================================
+ERROR: test_three_dimensional_grid (__main__.EndToEnd)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/jameszhang23/CS254/Triton_2_Vortex_Compiler/tests/compiler/test_end_to_end.py", line 94, in test_three_dimensional_grid
+    self.compile_and_run(copy_grid, dict(x='*fp32', y='*fp32', count='i32', BLOCK='constexpr'),
+  File "/home/jameszhang23/CS254/Triton_2_Vortex_Compiler/tests/compiler/test_end_to_end.py", line 38, in compile_and_run
+    compiled = triton.compile(ASTSource(function, signature, constexprs=constants),
+  File "/scratch/jameszhang23/Triton_2_Vortex_Compiler/frontend-643911/venv/lib/python3.10/site-packages/triton/compiler/compiler.py", line 284, in compile
+    next_module = compile_ir(module, metadata)
+  File "/scratch/jameszhang23/Triton_2_Vortex_Compiler/frontend-643911/venv/lib/python3.10/site-packages/triton/backends/vortex/compiler.py", line 139, in make_llir
+    cls.run_tool([str(tools/'llvm-vortex/bin/clang++'), *cls.flags(), '-std=c++17',
+  File "/scratch/jameszhang23/Triton_2_Vortex_Compiler/frontend-643911/venv/lib/python3.10/site-packages/triton/backends/vortex/compiler.py", line 127, in run_tool
+    raise RuntimeError(f'Vortex tool failed ({result.returncode}), artifacts: {directory}\n{result.stderr}')
+RuntimeError: Vortex tool failed (1), artifacts: /scratch/jameszhang23/Triton_2_Vortex_Compiler/p2-644061/compile/compile_a5de7v0m
+/scratch/jameszhang23/Triton_2_Vortex_Compiler/p2-644061/compile/compile_a5de7v0m/kernel.cpp:20:177: error: comparison of integers of different signs: 'uint32_t' (aka 'unsigned int') and 'int32_t' (aka 'int') [-Werror,-Wsign-compare]
+   20 |     v_19[((((i)/1%32))*1)] = (((((uint32_t(blockIdx.x) + (uint32_t(gridDim.x) * (uint32_t(blockIdx.y) + (uint32_t(gridDim.y) * uint32_t(blockIdx.z))))) * 32) + (((i)/1%32)+0)) < arg->a2) ? *((reinterpret_cast<float*>(uintptr_t(arg->a0))+(((uint32_t(blockIdx.x) + (uint32_t(gridDim.x) * (uint32_t(blockIdx.y) + (uint32_t(gridDim.y) * uint32_t(blockIdx.z))))) * 32) + (((i)/1%32)+0)))) : 0.000000e+00f);
+      |                                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~  ^ ~~~~~~~
+/scratch/jameszhang23/Triton_2_Vortex_Compiler/p2-644061/compile/compile_a5de7v0m/kernel.cpp:24:155: error: comparison of integers of different signs: 'uint32_t' (aka 'unsigned int') and 'int32_t' (aka 'int') [-Werror,-Wsign-compare]
+   24 |     if (((((uint32_t(blockIdx.x) + (uint32_t(gridDim.x) * (uint32_t(blockIdx.y) + (uint32_t(gridDim.y) * uint32_t(blockIdx.z))))) * 32) + (((i)/1%32)+0)) < arg->a2)) *((reinterpret_cast<float*>(uintptr_t(arg->a1))+(((uint32_t(blockIdx.x) + (uint32_t(gridDim.x) * (uint32_t(blockIdx.y) + (uint32_t(gridDim.y) * uint32_t(blockIdx.z))))) * 32) + (((i)/1%32)+0)))) = v_19[((((i)/1%32))*1)];
+      |           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~  ^ ~~~~~~~
+2 errors generated.
+
+
+======================================================================
+ERROR: test_vector_add (__main__.EndToEnd)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/jameszhang23/CS254/Triton_2_Vortex_Compiler/tests/compiler/test_end_to_end.py", line 83, in test_vector_add
+    self.compile_and_run(vector_add, dict(x='*fp32', y='*fp32', output='*fp32', count='i32', BLOCK='constexpr'),
+  File "/home/jameszhang23/CS254/Triton_2_Vortex_Compiler/tests/compiler/test_end_to_end.py", line 38, in compile_and_run
+    compiled = triton.compile(ASTSource(function, signature, constexprs=constants),
+  File "/scratch/jameszhang23/Triton_2_Vortex_Compiler/frontend-643911/venv/lib/python3.10/site-packages/triton/compiler/compiler.py", line 284, in compile
+    next_module = compile_ir(module, metadata)
+  File "/scratch/jameszhang23/Triton_2_Vortex_Compiler/frontend-643911/venv/lib/python3.10/site-packages/triton/backends/vortex/compiler.py", line 139, in make_llir
+    cls.run_tool([str(tools/'llvm-vortex/bin/clang++'), *cls.flags(), '-std=c++17',
+  File "/scratch/jameszhang23/Triton_2_Vortex_Compiler/frontend-643911/venv/lib/python3.10/site-packages/triton/backends/vortex/compiler.py", line 127, in run_tool
+    raise RuntimeError(f'Vortex tool failed ({result.returncode}), artifacts: {directory}\n{result.stderr}')
+RuntimeError: Vortex tool failed (1), artifacts: /scratch/jameszhang23/Triton_2_Vortex_Compiler/p2-644061/compile/compile_1hah73er
+/scratch/jameszhang23/Triton_2_Vortex_Compiler/p2-644061/compile/compile_1hah73er/kernel.cpp:22:78: error: comparison of integers of different signs: 'uint32_t' (aka 'unsigned int') and 'int32_t' (aka 'int') [-Werror,-Wsign-compare]
+   22 |     v_9[((((i)/1%32))*1)] = ((((uint32_t(blockIdx.x) * 32) + (((i)/1%32)+0)) < arg->a3) ? *((reinterpret_cast<float*>(uintptr_t(arg->a0))+((uint32_t(blockIdx.x) * 32) + (((i)/1%32)+0)))) : 0.000000e+00f);
+      |                                ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~  ^ ~~~~~~~
+/scratch/jameszhang23/Triton_2_Vortex_Compiler/p2-644061/compile/compile_1hah73er/kernel.cpp:27:79: error: comparison of integers of different signs: 'uint32_t' (aka 'unsigned int') and 'int32_t' (aka 'int') [-Werror,-Wsign-compare]
+   27 |     v_12[((((i)/1%32))*1)] = ((((uint32_t(blockIdx.x) * 32) + (((i)/1%32)+0)) < arg->a3) ? *((reinterpret_cast<float*>(uintptr_t(arg->a1))+((uint32_t(blockIdx.x) * 32) + (((i)/1%32)+0)))) : 0.000000e+00f);
+      |                                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~  ^ ~~~~~~~
+/scratch/jameszhang23/Triton_2_Vortex_Compiler/p2-644061/compile/compile_1hah73er/kernel.cpp:31:57: error: comparison of integers of different signs: 'uint32_t' (aka 'unsigned int') and 'int32_t' (aka 'int') [-Werror,-Wsign-compare]
+   31 |     if ((((uint32_t(blockIdx.x) * 32) + (((i)/1%32)+0)) < arg->a3)) *((reinterpret_cast<float*>(uintptr_t(arg->a2))+((uint32_t(blockIdx.x) * 32) + (((i)/1%32)+0)))) = (v_9[((((i)/1%32))*1)] + v_12[((((i)/1%32))*1)]);
+      |           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~  ^ ~~~~~~~
+3 errors generated.
+
+
+----------------------------------------------------------------------
+Ran 6 tests in 1.002s
+
+FAILED (errors=6)
