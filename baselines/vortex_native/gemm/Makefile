@@ -7,4 +7,5 @@ SRCS := $(PROJECT_HOME)/baselines/vortex_native/driver.cpp
 VX_SRCS := $(VORTEX_HOME)/tests/regression/sgemm_tcu_wg_dxa_mcast/kernel.cpp
 CXXFLAGS += -DWORKLOAD_GEMM -I$(VORTEX_HOME)/tests/regression/sgemm_tcu_wg_dxa_mcast
 KERNEL_LIB := vortex2
+HDRS := $(PROJECT_HOME)/baselines/vortex_native/session.h
 include ../common.mk

@@ -7,6 +7,6 @@ SRCS := $(PROJECT_HOME)/baselines/vortex_native/driver.cpp
 VX_SRCS := $(PROJECT_HOME)/baselines/vortex_native/attention/kernel.cpp
 CXXFLAGS += -I$(PROJECT_HOME)/baselines/vortex_native/attention
 VX_HDRS := $(PROJECT_HOME)/baselines/vortex_native/attention/abi.h
-HDRS := $(VX_HDRS)
+HDRS := $(VX_HDRS) $(PROJECT_HOME)/baselines/vortex_native/session.h
 KERNEL_LIB := vortex2
 include ../common.mk

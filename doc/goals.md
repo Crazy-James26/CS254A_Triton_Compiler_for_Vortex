@@ -7,8 +7,8 @@ NOT_STARTED, IN_PROGRESS, COMPLETE. COMPLETE requires linked acceptance evidence
 | Phase | Goal | Acceptance gate | Status |
 | --- | --- | --- | --- |
 | P0 | Establish a reproducible Vortex v3.0/Triton environment and audit the compiler/hardware interface. | Pin commits/tools/build configuration; reproduce an ordinary native kernel and a native TCU/DXA kernel; establish ISA/ABI, launch, WGMMA layout, DXA/barrier, and timed-counter paths. | COMPLETE |
-| P1 | Establish independent CPU references, native GEMM/attention, and a reproducible benchmark runner. | Small native GEMM and attention agree with CPU; all 6 GEMM and 10 attention cases are callable or explicitly unsupported; deterministic inputs, timeout/resume, raw results and error metrics are recorded. | IN_PROGRESS |
-| P2 | Implement actual Triton-source compilation and execution on Vortex. | copy, vector_add, elementwise, masked memory, and small SIMT GEMM pass; preserve TTIR/TTGIR where used, LLVM IR, assembly, binary; validate grid, indexing, ABI and runtime. No substitution with handwritten kernels. | NOT_STARTED |
+| P1 | Establish independent CPU references, native GEMM/attention, and a reproducible benchmark runner. | Small native GEMM and attention agree with CPU; all 6 GEMM and 10 attention cases are callable or explicitly unsupported; deterministic inputs, timeout/resume, raw results and error metrics are recorded. | COMPLETE |
+| P2 | Implement actual Triton-source compilation and execution on Vortex. | copy, vector_add, elementwise, masked memory, and small SIMT GEMM pass; preserve TTIR/TTGIR where used, LLVM IR, assembly, binary; validate grid, indexing, ABI and runtime. No substitution with handwritten kernels. | IN_PROGRESS |
 | P3 | Lower tl.dot to WGMMA with correct operand/accumulator layouts. | GEMM 64/128/256 pass; all six main sizes and boundary cases receive explicit status; binary/counters prove WGMMA execution; preserve layout analysis and gemm_t1.csv. | NOT_STARTED |
 | P4 | Add eligible DXA staging and correct synchronization. | Multiple shapes pass without deadlock or premature buffer reuse; descriptors/barriers documented; T1/T2 cycles compared under identical settings; record a synchronization/debugging failure and its repair if encountered. T3 pipelining is an enhancement. | NOT_STARTED |
 | P5 | Support causal multihead attention, progressing to tiled fused/streaming execution. | All 10 cases (B=1,H=8,S=64–1024,D=64/128) run automatically with explicit status; supported cases pass numerical checks; target all 10 passing; record algorithm/layout/precision and t0/t2 results. | NOT_STARTED |
@@ -26,4 +26,8 @@ each phase's separate objective and gate without creating competing active goals
 - P0: [environment audit](../docs/phases/P0_environment.md).
 - P0 gate passed: native job 643930, repeatability job 643934, frontend job
   643917; raw logs, ELF, config and JSONL retained in experiments/.
-- P1: preparing references and native adapters. P2–P6: no execution yet.
+- P1 gate passed: GEMM and scalar/tensor attention agree with CPU; four input
+  patterns and two random seeds tested; 10 reference/runner tests and a native
+  counter-contract check pass. Bounded large-shape sweep remains in progress
+  (643982), as permitted by the plan's P1 large-case rule; P6 must finish coverage.
+- P2: backend/API inspection begins. P3–P6: no execution yet.

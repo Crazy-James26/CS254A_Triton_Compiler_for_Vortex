@@ -23,6 +23,7 @@ from baselines.cpu.reference import make_inputs, gemm_reference, attention_refer
 from baselines.cpu.correctness import compare
 from benchmarks.parse_perf import parse_measurement
 from record_p0 import append
+from benchmarks.records import load_records
 
 
 def source_hash():
@@ -61,6 +62,8 @@ def main():
     parser.add_argument('--repeats', type=int, default=1)
     parser.add_argument('--warmup', type=int, default=0)
     parser.add_argument('--resume', action='store_true')
+    parser.add_argument('--implementation', default='auto',
+                        choices=['auto', 'native_unfused', 'native_unfused_tcu', 'native_wgmma_dxa'])
     args = parser.parse_args()
     node = socket.gethostname().split('.')[0]
     if node not in {f'c0{i}' for i in range(6)}:
@@ -83,14 +86,19 @@ def main():
     if selected - {c['id'] for c in cases}:
         parser.error('unknown case: '+str(selected - {c['id'] for c in cases}))
     previous = []
+    registry_path = PROJECT/'experiments/configs/native_artifacts.json'
+    registry = json.loads(registry_path.read_text()) if registry_path.exists() else {}
     results_path = PROJECT/'experiments/results.jsonl'
     if results_path.exists():
-        previous = [json.loads(line) for line in results_path.read_text().splitlines()]
+        previous = load_records(results_path)
     for case in cases:
         if case['id'] not in selected:
             continue
+        implementation = args.implementation
+        if implementation == 'auto':
+            implementation = 'native_wgmma_dxa' if case['workload'] == 'gemm' else 'native_unfused'
         for repeat in range(-args.warmup, args.repeats):
-            key = json.dumps([case['id'], args.pattern, args.seed, repeat, hardware_hash, digest])
+            key = json.dumps([case['id'], implementation, args.pattern, args.seed, repeat, hardware_hash, digest])
             if args.resume and any(r.get('resume_key') == key and r['status'] in {'PASS', 'UNSUPPORTED'}
                                    for r in previous):
                 continue
@@ -101,10 +109,21 @@ def main():
             work = scratch/run_id
             work.mkdir()
             workload, shape = case['workload'], case['shape']
-            binary_dir = args.build/'tests/regression'/f'project_{workload}'
+            target = 'attention_tcu' if implementation == 'native_unfused_tcu' else workload
+            binary_dir = args.build/'tests/regression'/f'project_{target}'
+            executable = binary_dir/f'native_{target}'
+            artifact = registry.get(implementation)
+            if artifact:
+                binary_dir = Path(artifact['directory'])
+                executable = binary_dir/artifact['executable']
             record = {'run_id': run_id, 'phase': 'P1', 'case_id': case['id'],
                 'workload': workload, 'shape': shape, 'dtype': 'fp16_accfp32',
-                'implementation': 'native_wgmma_dxa' if workload == 'gemm' else 'native_unfused',
+                'implementation': implementation,
+                'layout': 'row_major' if workload == 'gemm' else 'BHSD',
+                'algorithm': 'gemm' if workload == 'gemm' else 'unfused',
+                'intermediate_precision': ({'scores': 'fp32', 'probabilities': 'fp16' if target == 'attention_tcu' else 'fp32'}
+                                           if workload == 'attention' else {}),
+                'requested_timeout_seconds': args.timeout,
                 'seed': args.seed, 'pattern': args.pattern, 'repeat': repeat, 'warmup': repeat < 0,
                 'simulator': 'simx_timed', 'vortex_commit': lock['vortex']['commit'],
                 'triton_commit': lock['triton']['commit'], 'backend_commit': revision,
@@ -115,8 +134,13 @@ def main():
                                 'tcu_utilization': None, 'dxa_utilization': None,
                                 'compile_time_ms': None, 'simulator_wall_time_ms': None},
                 'artifacts': {'log': str(logs/'run.log'), 'binary': str(binary_dir/'kernel.vxbin')}}
+            if artifact:
+                record['native_build'] = artifact
             try:
-                if workload == 'gemm' and (shape['M'] % 64 or shape['N'] % 8 or shape['K'] % 8):
+                if ((workload == 'gemm' and implementation != 'native_wgmma_dxa')
+                        or (workload == 'attention' and implementation == 'native_wgmma_dxa')):
+                    record.update(status='UNSUPPORTED', reason='implementation does not implement this workload')
+                elif workload == 'gemm' and (shape['M'] % 64 or shape['N'] % 8 or shape['K'] % 8):
                     record.update(status='UNSUPPORTED', reason='upstream multicast requires M%64=N%8=K%8=0')
                 else:
                     inputs = make_inputs(workload, shape, args.seed, args.pattern)
@@ -127,11 +151,11 @@ def main():
                                  else attention_reference(inputs['q'], inputs['k'], inputs['v']))
                     record['reference_wall_time_ms'] = (time.monotonic()-reference_start)*1000
                     dims = [shape[k] for k in (['M', 'N', 'K'] if workload == 'gemm' else ['B', 'H', 'S', 'D'])]
-                    command = [str(binary_dir/f'native_{workload}'), str(binary_dir/'kernel.vxbin'),
+                    command = [str(executable), str(binary_dir/'kernel.vxbin'),
                                str(work), str(work/'output.bin'), *map(str, dims)]
                     record['command'], record['cwd'] = command, str(work)
-                    record['binary_sha256'] = {name: hashlib.sha256((binary_dir/name).read_bytes()).hexdigest()
-                                               for name in [f'native_{workload}', 'kernel.vxbin']}
+                    record['binary_sha256'] = {path.name: hashlib.sha256(path.read_bytes()).hexdigest()
+                                               for path in [executable, binary_dir/'kernel.vxbin']}
                     state, code, wall = run_process(command, work, logs/'run.log', args.timeout)
                     record['returncode'] = code
                     record['performance']['simulator_wall_time_ms'] = wall

@@ -16,89 +16,7 @@
 #include "abi.h"
 #endif
 
-static void check(int result) {
-  if (result != VX_SUCCESS)
-    throw std::runtime_error(vx_result_string(static_cast<vx_result_t>(result)));
-}
-
-static std::vector<char> read_input(const std::string& path, size_t bytes) {
-  std::ifstream file(path, std::ios::binary | std::ios::ate);
-  if (!file || file.tellg() != std::streampos(bytes))
-    throw std::runtime_error("input size mismatch: " + path);
-  file.seekg(0);
-  std::vector<char> values(bytes);
-  if (!file.read(values.data(), bytes)) throw std::runtime_error("read failed: " + path);
-  return values;
-}
-
-struct Session {
-  vx_device_h device = nullptr;
-  vx_queue_h queue = nullptr;
-  vx_module_h module = nullptr;
-  std::vector<vx_buffer_h> buffers;
-  std::vector<vx_kernel_h> kernels;
-  uint64_t cycles = 0, instructions = 0;
-
-  explicit Session(const char* binary) {
-    check(vx_device_open(0, &device));
-    vx_queue_info_t info{sizeof(info), nullptr, VX_QUEUE_PRIORITY_NORMAL, 0};
-    check(vx_queue_create(device, &info, &queue));
-    check(vx_module_load_file(device, binary, &module));
-  }
-
-  ~Session() {
-    for (auto kernel : kernels) vx_kernel_release(kernel);
-    for (auto buffer : buffers) vx_buffer_release(buffer);
-    if (module) vx_module_release(module);
-    if (queue) vx_queue_release(queue);
-    if (device) vx_device_release(device);
-  }
-
-  vx_buffer_h allocate(size_t bytes, uint32_t flags, uint64_t& address) {
-    vx_buffer_h buffer = nullptr;
-    check(vx_buffer_create(device, bytes, flags, &buffer));
-    buffers.push_back(buffer);
-    check(vx_buffer_address(buffer, &address));
-    return buffer;
-  }
-
-  void upload(vx_buffer_h buffer, const std::vector<char>& values) {
-    vx_event_h event = nullptr;
-    check(vx_enqueue_write(queue, buffer, 0, values.data(), values.size(), 0, nullptr, &event));
-    check(vx_event_wait_value(event, 1, VX_TIMEOUT_INFINITE));
-    vx_event_release(event);
-  }
-
-  void launch(const char* name, vx_launch_info_t info) {
-    vx_kernel_h kernel = nullptr;
-    check(vx_module_get_kernel(module, name, &kernel));
-    kernels.push_back(kernel);
-    info.kernel = kernel;
-    vx_event_h event = nullptr;
-    check(vx_enqueue_launch(queue, &info, 0, nullptr, &event));
-    check(vx_event_wait_value(event, 1, VX_TIMEOUT_INFINITE));
-    vx_event_release(event);
-    uint64_t cycle_count = 0, instruction_count = 0;
-    check(vx_device_mpm_query(device, 0, VX_CSR_MCYCLE, 0, &cycle_count));
-    check(vx_device_mpm_query(device, 0, VX_CSR_MINSTRET, 0, &instruction_count));
-    // SimX resets counters per launch; sum each stage after waiting for it.
-    cycles += cycle_count;
-    instructions += instruction_count;
-    std::cout << "STAGE " << name << " cycles=" << cycle_count << '\n';
-  }
-
-  void download(vx_buffer_h buffer, const char* path, size_t count) {
-    std::vector<float> result(count);
-    vx_event_h event = nullptr;
-    check(vx_enqueue_read(queue, result.data(), buffer, 0, count * sizeof(float),
-                          0, nullptr, &event));
-    check(vx_event_wait_value(event, 1, VX_TIMEOUT_INFINITE));
-    vx_event_release(event);
-    std::ofstream file(path, std::ios::binary);
-    if (!file.write(reinterpret_cast<const char*>(result.data()), count * sizeof(float)))
-      throw std::runtime_error("output write failed");
-  }
-};
+#include "session.h"
 
 int main(int argc, char** argv) {
   try {
@@ -144,6 +62,8 @@ int main(int argc, char** argv) {
     launch.block_dim[0] = issue * threads; launch.block_dim[1] = 1;
     launch.cluster_dim[0] = 1; launch.cluster_dim[1] = arg.mc_group_size;
     session.launch("main", launch);
+    if (argc == 8 && std::string(argv[7]) == "--counter-check")
+      session.launch("main", launch);
 #else
     if (argc != 8) throw std::runtime_error("attention expects B H S D");
     attention_args arg{};

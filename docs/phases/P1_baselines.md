@@ -1,6 +1,8 @@
 # P1 — Native baselines and benchmark infrastructure
 
-Status: IN_PROGRESS. P0 was completed before this work began.
+Status: COMPLETE (phase gate). P0 was completed before this work began. The
+bounded large-shape scan continues; the plan explicitly allows large SimX cases
+to continue without blocking compiler development. P6 retains full coverage work.
 
 ## What was implemented?
 
@@ -20,9 +22,10 @@ Status: IN_PROGRESS. P0 was completed before this work began.
   hashes, versions, config hash, command/cwd, logs, warmup/repetitions, and process
   timeouts. Resume skips only matching successful/unsupported cases. Failed
   comparisons save inputs/reference/actual as a compressed sample in home.
-- Each device launch is followed by an event wait and direct cycle/instruction
-  reads. SimX resets counters per launch (processor.cpp); attention sums stage
-  counts instead of incorrectly reporting only the last PV stage.
+- Each device launch is bracketed by cycle/instruction reads and followed by
+  an event wait. The MPM counters survive pipeline reset (core.cpp:336), so use
+  before/after differences. The first driver incorrectly summed cumulative
+  values; correction records supersede those measurements while retaining logs.
 
 ## What was verified?
 
@@ -37,6 +40,11 @@ The batch then stopped because the simulator created an extra scratch file and
 the initial cleanup expected an empty directory. Cleanup now preserves unknown
 files and only removes the generated binary input/output files. The remaining
 pattern/seed tests and full matrix still need to run.
+
+Subsequent input checks passed random seeds 0/1 and zeros/structured/constant.
+The tensor-attention variant in job 644005 also passed using device transpose,
+WGMMA/DXA QK/PV and device softmax, with FP16 normalized probabilities. Final
+counter-contract verification and corrected-driver runs are in job 644015.
 
 ## What are the results?
 
@@ -64,5 +72,31 @@ same pinned tensor-enabled machine even when attention uses scalar operations.
 Finish native attention correctness and multiple patterns/seeds; inspect all
 sixteen main case outcomes from the bounded sweep; retain unchanged upstream
 GEMM runs at 64/128/256; complete timing/build provenance and runner verification.
-Optimize native attention tensor usage as needed while keeping its algorithm
-explicit. P2 remains NOT_STARTED until the P1 gate passes.
+The tensor variant is now implemented and numerically validated; keep its FP16
+probabilities distinct from the scalar variant's FP32 probabilities.
+
+## Gate review
+
+- CPU references and common inputs: PASS; five numerical reference tests.
+- Native GEMM: 64/128/256 random cases PASS; 64³ also passes random seeds 0/1,
+  zeros, structured and constant inputs. Aligned rectangular probe PASS; masked
+  37×53×29 explicitly UNSUPPORTED by this native adapter.
+- Native attention (B=1,H=8,S=64,D=64): scalar version passes the four input
+  patterns and both random seeds. Tensor version passes with max abs error
+  0.00011463375992176728 (FP16 P), total 17377722 timed cycles. Scalar random seed0
+  has max abs error 5.14e-8, total 43288516 corrected timed cycles (FP32 P).
+  These variants differ in intermediate precision, so no matched speedup claim.
+- All 16 primary shapes are fixed and callable through the common runner;
+  larger cases use explicit TIMEOUT records in the bounded scan. No shape is
+  silently omitted. Final full-coverage evidence remains a P6 responsibility.
+- Counter contract: PASS in 644015. Two identical GEMM launches report deltas
+  86043 and 86039, total 172082. Corrected tensor attention rerun agrees with
+  the cycle total recovered from the historical cumulative snapshots.
+- Final reference/runner suite: 10 tests PASS (1.385s), including timeout child
+  termination and correction-aware result loading. Artifact registry retains
+  source snapshots, build times/logs and binary hashes.
+
+P2 may start. Remaining scan job 643982 and its unchanged upstream GEMM 64/128/256
+runs are tracked as continuing experiments; report failures/timeouts when it
+finishes. Cold final performance builds, full sweeps and multiple measurements
+remain required for P6.

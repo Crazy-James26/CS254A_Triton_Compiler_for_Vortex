@@ -87,3 +87,127 @@ retries; prepare a fresh pinned-environment build for final baseline measurement
 Next action: deterministic CPU GEMM/causal attention references, numerical
 metrics, the 16-case manifest and unified native baseline runner. Native
 attention is a required P1 implementation task, not assumed to exist upstream.
+
+## IR-004 — P1 functional baselines and common-input validation
+
+Objective: compare actual Vortex output against independent high-precision
+references from identical FP16 inputs, including native causal attention.
+
+Implementation: float64 CPU references, deterministic FP16 inputs and manifests;
+upstream WGMMA/DXA device kernel with a common host driver; three device kernels
+for unfused QK/softmax/PV; case runner with timeout, resume, JSONL, metrics and
+failure artifacts. Source/host code lives in home, builds and temporary data in
+the project's c00 scratch. No CUDA/PyTorch GPU execution is used.
+
+Validation: job 643960. Five reference tests passed. Common-input GEMM 64³
+passed (86043 cycles, max abs error 3.50e-7). Attention B=1/H=8/S=64/D=64 passed
+(initially reported 93029313 cycles; counter sum withdrawn in IR-006,
+174.9s native-process wall time, max abs
+error 5.14e-8, NRMSE 9.09e-8). Raw output/log/record retained. Attention is a
+scalar functional baseline, with FP16 input and FP32 scores/probabilities.
+
+Failure: after recording attention PASS, the initial runner's work.rmdir failed
+because the simulator left an additional working file. The cleanup now checks
+for remaining files; it only deletes known reproducible I/O. This was a batch
+cleanup failure, not numerical or device failure. Prior records remain intact.
+
+Analysis: native scalar attention is much slower than GEMM; softmax and FP16
+conversions are substantial work in this simulator. Do not assume a 45-second
+sweep timeout proves a functional failure. Preserve TIMEOUT and use adequate
+timeouts for correctness. Concurrent independent small tests fit within the
+four allocated CPUs; exact command/results remain separate.
+
+Next action: complete zeros/structured/constant and multiple seeds, full shape
+status sweep, unmodified upstream GEMM 64/128/256, build provenance and runner
+timeout/resume checks. P1 remains in progress.
+
+Commits: P0 d2c7dd8; initial P1 1a64d9b. Later records identify further commits.
+
+## IR-005 — Tensor attention baseline and runner checks
+
+Objective: retain the simple attention correctness baseline while also reusing
+native GEMM/tensor interfaces for attention, as required by P1.
+
+Hypothesis: QK/PV through the pinned WGMMA/DXA kernel removes repeated scalar
+FP16 conversions; software expf may remain the dominant cost. Test this rather
+than treating scalar attention as a strong tensor-performance baseline.
+
+Files: baselines/vortex_native/session.h and attention_tcu/; baseline runner
+implementation selection, precision/layout fields and binary fingerprints;
+tests/baselines/test_runner.py; p1_attention_tcu.slurm.
+
+Implementation: extracted the existing native session code into a shared header.
+The tensor-attention adapter transposes K on device, runs the unchanged GEMM
+body per head for QK, applies causal stable softmax on device, converts normalized
+P to FP16, then reuses GEMM for PV. Every transpose/GEMM/softmax launch contributes
+to device cycles. Input remains BHSD; scores/softmax accumulation are FP32;
+probabilities are FP16 for TCU input. This intermediate precision is explicit
+and must match the eventual compiler comparison. The original scalar baseline
+keeps FP32 probabilities and remains separately identified.
+
+Validation: c00 job 643974 has passed random seeds 0/1, zeros and structured
+inputs for both scalar attention and GEMM so far; constant inputs are running.
+Nine reference/runner tests passed, including subprocess-tree termination on
+timeout, failure-vs-timeout status, invalid measurement rejection and mismatched
+precision/input/hardware comparisons. Tensor-attention validation is submitted
+as job 644005 and is not yet claimed successful.
+
+Analysis: original scalar attention stage cycles are QK 17176182, softmax
+32564615, PV 43288516. The disassembly contains expf, __extendhfsf2, __adddf3 and
+__muldf3. These establish software helper use, but do not by themselves measure
+the fraction of cycles spent inside each helper. Preserve this limitation.
+
+Correction: these three logged cycle values are cumulative snapshots, not
+individual stage durations; IR-006 corrects their interpretation.
+
+Next action: validate tensor attention; finish input-pattern checks; collate the
+full fixed-shape sweep without converting timeouts to failures or zero cycles.
+
+## IR-006 — Correct cumulative counter accounting
+
+Objective: remove double counting before treating native attention numbers as
+performance evidence.
+
+Diagnosis: the initial reading stopped at ProcessorImpl::run/reset. Reading
+Core::reset shows perf_stats_ deliberately survives kernel launches. Consecutive
+tensor GEMM stages also increased the snapshots by approximately 87029 each,
+directly exposing the mistake. The counter API reports running totals.
+
+Implementation: bracket launches with MPM reads and add deltas, record delta and
+total in each stage log. Build new host binaries in separate v2 directories to
+avoid replacing binaries in active simulations. Preserve a source snapshot,
+build log and binary hashes in an artifact registry. Old results remain in raw
+JSONL; append measurement_correction records with supersedes_run_id and make
+summary readers resolve replacements. Old aggregate instruction totals are
+unrecoverable and become null. Recovered cycle totals use the final cumulative
+snapshot since device creation; they are not represented as new runs.
+
+For the first scalar attention run, cumulative snapshots were 17176182,
+32564615 and 43288516, so stage deltas are 17176182, 15388433 and 10723901;
+the total is 43288516, not 93029313. Correctness/error metrics remain valid.
+
+Validation: job 644015 builds corrected drivers and runs two identical GEMM
+launches to test that per-stage counts stay comparable and sum to the cumulative
+total, then reruns common-input GEMM and tensor attention. Pending at this entry.
+
+Next action: review the counter-contract evidence and complete the P1 gate.
+
+## IR-007 — P1 gate review
+
+Objective: verify the corrected measurement path before beginning compiler work.
+
+Validation: 644015 passed a two-launch native GEMM counter contract (86043,
+86039; total 172082) and fresh GEMM/tensor-attention correctness. Tensor attention
+measured 17377722 cycles / 14845624 retired instructions, agreeing with the total
+recovered from its original cumulative snapshots. The scalar baseline passed
+random seeds 0/1 and zeros/structured/constant. The final reference/runner suite
+passed all ten tests, including correction-aware raw-data preservation.
+
+Results: P1 gate COMPLETE, P2 IN_PROGRESS. The 16 primary shapes are frozen and
+callable; 64/128/256 GEMM pass and large short-budget cases are explicitly TIMEOUT.
+Scan 643982 continues with bounded attention cases and unchanged upstream GEMM
+runs. The plan allows these large runs to continue while compiler work starts;
+P6 must complete their coverage and final measurement requirements.
+
+Next action: inspect the pinned Triton backend/IR APIs, define the minimal kernel
+ABI and SIMT mapping, implement real source-to-Vortex copy/vector-add first.
