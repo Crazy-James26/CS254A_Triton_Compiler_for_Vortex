@@ -8,6 +8,7 @@ import json
 from pathlib import Path
 import statistics
 import sys
+import tempfile
 
 PROJECT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(PROJECT))
@@ -75,7 +76,9 @@ def resolve(records):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument('--partial', action='store_true')
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument('--partial', action='store_true')
+    mode.add_argument('--freeze', action='store_true')
     args = parser.parse_args()
     raw = PROJECT/'experiments/snapshots/R1_R5_results.jsonl'
     if not raw.exists(): raw = PROJECT/'experiments/results.jsonl'
@@ -85,6 +88,15 @@ def main():
     for name in missing: print('  '+name)
     if missing and not args.partial:
         raise SystemExit('incomplete coverage; no final artifacts written')
+    if args.freeze and raw.name == 'results.jsonl':
+        snapshot = PROJECT/'experiments/snapshots/R1_R5_results.jsonl'
+        with tempfile.NamedTemporaryFile(dir=snapshot.parent, delete=False) as stream:
+            temporary = Path(stream.name)
+            stream.write(raw.read_bytes())
+        temporary.replace(snapshot)
+        raw = snapshot
+        results, missing = resolve(load_records(raw))
+        assert not missing
     output = PROJECT/'reports/optimization'
     manifest = dict(provisional=bool(missing), raw_path=str(raw),
                     raw_sha256=hashlib.sha256(raw.read_bytes()).hexdigest(),

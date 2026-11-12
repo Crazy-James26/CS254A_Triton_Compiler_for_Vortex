@@ -11,6 +11,7 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from backend.vortex.binary import wgmma_instructions
+from verify_archive_storage import verify as verify_archives
 
 directory = ROOT/'reports/optimization'
 manifest = json.loads((directory/'evaluation.json').read_text())
@@ -74,11 +75,14 @@ assert old['raw_results_sha256'] == hashlib.sha256((ROOT/'experiments/snapshots/
 for entry in json.loads((ROOT/'doc/source_manifest.json').read_text()):
     target = ROOT/entry['path']
     assert hashlib.sha256(target.read_bytes()).hexdigest() == entry['sha256']
+archive_check = verify_archives()
 for name in ['gemm_cycles', 'attention_cycles', 'pipeline_tradeoff', 'wgmma_width']:
     for extension in ['png', 'pdf', 'svg']:
         assert (directory/f'figures/{name}.{extension}').stat().st_size > 1000
 output = dict(status='PASS', selected_measurements=40, evidence=evidence,
               raw_sha256=manifest['raw_sha256'], figures=12,
+              compressed_cache_archives=archive_check['compressed_archives'],
+              original_cache_files=archive_check['original_tracked_files'],
               limits=['SimX only; no RTL/board validation', 'T1 1024 retains conservative synchronization'])
 (directory/'verification.json').write_text(json.dumps(output, indent=2)+'\n')
 print('PASS: 40 complete timed/numerical results, counter/binary contracts, 12 figures and original snapshot')

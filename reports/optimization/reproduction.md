@@ -7,6 +7,13 @@ Each independent SimX process requests one CPU and 1 GiB. c04 allocates a whole
 physical core as two logical threads. More allocated CPUs do not speed up the
 single simulated core; independent cases are submitted concurrently.
 
+For example, Slurm job647766 requests/allocates one CPU on c00, while identical
+job647767 requests one and allocates two logical CPUs on c04. At 09:18 UTC on
+2026-11-12 their batch steps had accumulated about 80/81 CPU minutes after
+about 81 elapsed minutes, consistent with one busy host core per simulation.
+Observed peak resident memory was approximately 98/103 MiB; each allocation
+reserves 1 GiB. Redundant copies are stopped after one full numerical PASS.
+
 All results here use timed SimX with one modeled GPU core, 16 warps, four threads
 per warp, and 16 KiB local storage. Host duration is separate from device cycles.
 No RTL or FPGA measurement is implied. A fresh device process is used per case
@@ -61,11 +68,20 @@ They must return a CPU-checked result; increasing a deadline is not a device
 speedup. New default sweeps exclude retired 2048. Historical 2048 data remain in
 the original snapshot. Explicit case flags are recommended for reproducibility.
 
+Do not interpret the pinned runtime's ten-second CP warning as a completed
+timeout. Its poll loop prints "nothing is executing" solely because the target
+command has not retired after ten host seconds, even for successful long runs.
+Keep the warning in logs and use the final process status, measurement and
+whole-output CPU comparison to classify the attempt. Scheduler preemption and
+intentional cancellation retain distinct statuses with null device cycles.
+
 ## Regenerate the reports
 
-After all required results complete, `experiments/snapshots/R1_R5_results.jsonl`
-freezes the evaluated raw prefix. The report pipeline reads that snapshot when
-present, so later REPRO runs cannot silently change the delivered curves.
+After all required results complete, the report job atomically creates
+`experiments/snapshots/R1_R5_results.jsonl` using `analyze.py --freeze`. Incomplete
+coverage refuses to create a snapshot or final artifacts. The pipeline reads
+that snapshot when present, so later REPRO runs cannot silently change the
+delivered curves.
 
 ```bash
 sbatch scripts/optimization_report.slurm
@@ -89,3 +105,10 @@ its compiler/cache evidence with checksum checks and removes only retired
 project-owned scratch workspaces. Submit on the same node that ran the jobs.
 Active allocations and reusable tool/runtime environments are skipped. Cleanup
 records are appended to `experiments/cleanup.jsonl`; raw result logs stay in home.
+
+Retired cache copies were further compressed during a home-quota incident.
+`experiments/archive_storage.json` lists each checked archive and SHA256. For
+those directories, extract `cache.tar.gz` inside its containing directory to
+restore the original cache tree. Measured per-case C++/ELF, raw logs and
+references were kept directly accessible. This saved 75496690 bytes without
+discarding the cached contents.

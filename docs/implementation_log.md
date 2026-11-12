@@ -488,3 +488,26 @@ Moved the T1 1024 control from c00 to c04 after identical C++/ELF checks and a
 not TIMEOUT. Replacement646922 continues. New default sweeps exclude retired
 2048; the original case and historical P0-P6 dataset remain available. Original
 raw snapshot SHA256 matches the prior final manifest exactly.
+
+### R5 scheduling recovery
+
+Jobs646859/646860/646861 were PREEMPTED at S1024 after their S256/S512 checks
+passed. Recorded interruption with null cycles and retained partial compiled
+artifacts. Normal-QOS retries647526–647528 were blocked by QOSMaxMemoryPerUser;
+cancelled only these own pending jobs. Distribute retries to c00 and retain a
+c04 copy of the longest T3 D128 case. Stop the redundant copy after a complete
+CPU-checked result. Other projects and their allocations remain untouched.
+
+### Home quota incident and second T1 preemption
+
+c04 job647767 was preempted after 98 minutes; the c00 copy647766 continues.
+Home reached its 2048 GiB hard quota during this period. A failed write left an
+empty interruption result; after recovery it was replaced with the correct
+PREEMPTED record. The user requested a home-storage audit. The Triton project
+is 574 MiB; the main external locations were the approximately 692 GiB c00
+scratch archive and hundreds of GiB of Git temporary garbage/checkpoints in
+FlexLLM_Hetero_SpecDec. See reports/storage_audit_20261112.md. No other project's
+files/jobs were changed here. A concurrent operation released roughly 211 GiB.
+Only this project's retired cache copies were hash-checked and compressed
+(97632594 -> 22135904 bytes); archive_storage.json records the recoverable tar
+files and final verification checks their hashes.

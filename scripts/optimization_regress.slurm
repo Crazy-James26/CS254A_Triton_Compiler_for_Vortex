@@ -19,6 +19,10 @@ export PYTHONPATH="$project${PYTHONPATH:+:$PYTHONPATH}" TRITON_OPT_PHASE=R5
 export TRITON_VORTEX_EVENT_TIMEOUT_NS=300000000000
 mkdir -p "$TMPDIR" "$TRITON_VORTEX_WORK"
 cd "$work"
+if [ "${1:-all}" = delivery ]; then
+    "$python" "$project/scripts/verify_delivery.py"
+    exit
+fi
 if [ "${1:-all}" = view ]; then
     # Keep the two launches isolated because device reopening is unsupported.
     "$python" "$project/tests/compiler/test_view_lifetime.py" ViewLifetime.test_source_observed_after_dot -v

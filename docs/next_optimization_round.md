@@ -5,6 +5,20 @@ R1–R5 acceptance remains in doc/optimization_goals.md.
 
 ## T1: remove intermediate A storage in readonly loops
 
+At matched BK64 on 256³, the R2 T1 control retires 26478656 instructions
+and 3043328 LSU traces, versus T2's 3303488 instructions and 686080 LSU traces.
+Both execute 1048576 tensor micro-ops. T1's instruction and LSU counts are
+8.02× and 4.44× higher; these counts motivate inspection of addressing/staging
+overhead, without identifying a measured stall breakdown.
+
+First audit repeated ABI-field and program-ID loads in generated LLVM/assembly.
+Those values are immutable within one program invocation, but the current C++
+bridge leaves many as memory expressions across local stores and barriers.
+Promoting scalar arguments, pointer values and program IDs to entry registers
+may restore useful uniformity/alias information. Keep input pointees mutable;
+this does not establish a no-alias contract between user buffers. Validate 3-D
+grids, in-place pointwise cases and masked matrices before performance claims.
+
 T1 still loads A into local storage, then reloads the same values into WGMMA
 register fragments. A candidate lowering can form those fragments directly from
 ordinary masked global loads. It remains a non-DMA path, preserving the T1/T2
@@ -21,6 +35,27 @@ Evaluate BK16/32/64 on masked and aligned cases, then freeze settings before
 GEMM1024. Target at least 20% fewer cycles versus the R5 T1 configuration, with
 unchanged tensor work and ordinary-load semantics. Include an observer and an
 intervening-write regression before performance claims.
+
+## T2: reduce serial overhead without giving up the stronger baseline
+
+Retain R2's conservative BK64 GEMM as the control: its 232457396 cycles at
+1024 are better than the later barrier-elision variant. Inspect instruction
+and LSU changes after argument promotion before retuning BK; fewer barriers
+alone are not a selection criterion. Use 128/256 and masked shapes for tuning,
+freeze a small size-dependent policy, then test 512/1024 without reselection.
+
+For attention, retain full-output T2 and test reuse of dead QK/softmax storage
+to allow larger K-major tiles at D128. The selected BN8 layout fits in 16064
+bytes; simply increasing BN exceeds the current local-memory budget. Any
+storage reuse needs an observer check before a timing sweep. Keep K-major
+microtile synchronization until an independent pinned-model/ABI repair proves
+safe refill behavior. Do not disable the checks that exposed the earlier
+buffer misses.
+
+Target at least 10% fewer cycles on GEMM1024 and S1024D128 relative to
+232457396 and 1040594288 respectively, with unchanged tensor work, precision
+and 16 KiB hardware configuration. Record instruction/LSU/transfer deltas to
+distinguish compiler overhead reduction from changed work or padding.
 
 ## T3: schedule K/V lifetimes and keep probabilities in fragments
 

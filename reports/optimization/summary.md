@@ -28,7 +28,7 @@ mixed tolerance. No CPU implementation replaces device execution.
 | [R2](R2.md) | Jointly tune DXA depth and local reuse. | BK64 selected on 256³; T2 1024³ passes at 232457396 cycles. |
 | [R3](R3.md) | Lower proven TTIR loops into double-buffered prologue, steady state and drain. | Seven synchronization checks and nine GEMMs pass; initial T3 is slower than matched T2. |
 | [R4](R4.md) | Remove selected readonly block-major barriers; use K-major attention operand views. | T3 256³ improves 5.2%; T2 S128D128 improves from 50.45M to 21.78M cycles. |
-| R5 | Test NRC16 and close large-case coverage with frozen configurations. | Width tests and relevant regressions pass; final 1024 measurements are still running. |
+| [R5](R5.md) | Test NRC16 and close large-case coverage with frozen configurations. | Width tests, related regressions and all attention cases pass; T1 GEMM1024 is still running. |
 
 T3 is an actual compiler transformation. Each affine DMA operand has two reserved
 banks; a transaction barrier protects current reads and a reader fence protects
@@ -76,12 +76,19 @@ NRC16, old-carry and copy-option regressions also pass.
 Large probes originally used ninety-second budgets. Complete T2/T3 GEMM1024
 simulations require roughly eighteen minutes of host time. Attention S1024D64
 T2 completes in about twenty-six minutes. Compiler API time is seconds or less;
-host simulation dominates. Three attention jobs and one T1 control were later
+host simulation dominates. Three attention jobs and two T1 attempts were later
 preempted by Slurm; those records retain null cycles and compiled evidence.
 
-The normal queue's per-user memory cap is 320 GiB, currently occupied by two
-160 GiB allocations. Own blocked requests were cancelled; large retries use low
-QOS on c00/c04. The longest cases have independent copies on both nodes, with
+The runtime's ten-second message, "nothing is executing", is not a reliable
+hang diagnosis here. In the pinned `sw/runtime/common/device.cpp`,
+`cp_poll_seqnum_` prints it whenever a command has not retired after ten seconds,
+without requiring an idle CP status. The same message precedes successful long
+measurements, including the 99.6-second T1 256³ control. With the CP timeout
+unset it only warns; the benchmark parent separately enforces the run deadline.
+
+The normal queue's per-user memory cap is 320 GiB, occupied by two
+160 GiB allocations during the recovery attempts. Own blocked requests were cancelled; large retries use low
+QOS on c00/c04; c02 was calibrated and retained as a fallback environment. The longest cases have independent copies on both nodes, with
 redundant work stopped after a checked result. Each simulation requests one host
 CPU; c04 allocates two logical threads for one physical core. Increasing CPU
 allocation does not parallelize one SimX process. Independent tests run in parallel.

@@ -30,7 +30,12 @@ only supported measurements with missing metrics left empty.
 The user has requested at least five additional optimization rounds. Follow
 [the round goals](doc/optimization_goals.md) and the evidence in
 [R1](reports/optimization/R1.md), [R2](reports/optimization/R2.md),
-[R3](reports/optimization/R3.md), and [R4](reports/optimization/R4.md).
+[R3](reports/optimization/R3.md), [R4](reports/optimization/R4.md), and
+[R5](reports/optimization/R5.md). The [optimization report](reports/optimization/summary.md)
+links the selected measurements, compiler limitations and scheduling evidence;
+[its reproduction guide](reports/optimization/reproduction.md) contains the
+current launch flags and report commands. Proposed further work is recorded in
+[the next-round goals](docs/next_optimization_round.md).
 The original P0–P6 report is a retained delivery snapshot; its coverage counts
 must not be read as the current optimization status. New acceptance requires
 complete 1024 GEMM/attention verification; 2048 GEMM is no longer required.
