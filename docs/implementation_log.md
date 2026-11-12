@@ -429,3 +429,14 @@ checks, all sixteen statuses, fourteen matched comparisons, tensor/DXA counts,
 ELF formats and byte-identical original documents. Key repeated cycles agree
 exactly. Retired scratch on c00/c03/c04 was checksum-archived and cleaned;
 reusable environments and raw evidence remain. P0–P6 acceptance gates COMPLETE.
+
+## OPT-R1 — T1 layout and carried storage
+
+Completed job 646552: twelve benchmark cases plus the old-carry observer pass.
+TTIR loads used only as N=8 dot B operands can now pack directly into WGMMA's
+block-major layout. Exposed existing proven local reuse to the common runner;
+tuning is included in the resume key, command and experiment record. Measured
+cycle reduction is 21.8–22.4% at 64/128/256, with 2432→1280 local bytes. R2 now
+focuses on DXA depth, jointly with reuse, and full 1024 execution. See
+reports/optimization/R1.md and doc/optimization_goals.md. User confirmed at least
+five rounds; 2048 GEMM is no longer required, historical evidence is preserved.

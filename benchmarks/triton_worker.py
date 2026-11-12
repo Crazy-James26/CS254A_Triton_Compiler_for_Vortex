@@ -29,6 +29,9 @@ def main():
     parser.add_argument('--logs', type=Path, required=True)
     parser.add_argument('--implementation', choices=['triton_t0', 'triton_t1', 'triton_t2'], required=True)
     parser.add_argument('--attention-config', choices=['split32', 'full', 'full_fast'], default='full_fast')
+    parser.add_argument('--gemm-bk', type=int, default=16)
+    parser.add_argument('--reuse-local-buffers', action='store_true')
+    parser.add_argument('--pack-dot-b', action='store_true')
     args = parser.parse_args()
     case = json.loads(args.case_json.read_text())
     workload, shape = case['workload'], case['shape']
@@ -40,10 +43,10 @@ def main():
         function = gemm
         signature = dict(a='*fp16', b='*fp16', c='*fp32', M='i32', N='i32', K='i32',
                          BM='constexpr', BN='constexpr', BK='constexpr')
-        constants, tile = dict(BM=16, BN=8, BK=16), dict(BM=16, BN=8, BK=16)
+        constants, tile = dict(BM=16, BN=8, BK=args.gemm_bk), dict(BM=16, BN=8, BK=args.gemm_bk)
         grid, arguments = ((m+15)//16, (n+7)//8), [a, b, c, m, n, k]
-        key_tiles = math.ceil(m/16)*math.ceil(n/8)*math.ceil(k/16)
-        expected_tcu = key_tiles*2*4*16
+        key_tiles = math.ceil(m/16)*math.ceil(n/8)*math.ceil(k/args.gemm_bk)
+        expected_tcu = key_tiles*(args.gemm_bk//8)*4*16
         expected_dxa = key_tiles*2
     else:
         batch, heads, sequence, dimension = (shape[key] for key in ['B', 'H', 'S', 'D'])
@@ -63,7 +66,8 @@ def main():
         expected_tcu = 64*(dimension//8+output_width//8)*batch*heads*output_tiles*key_tiles
         expected_dxa = batch*heads*output_tiles*(query_tiles+key_tiles)
     options = dict(enable_wgmma=args.implementation != 'triton_t0',
-                   enable_dxa=args.implementation == 'triton_t2')
+                   enable_dxa=args.implementation == 'triton_t2',
+                   reuse_local_buffers=args.reuse_local_buffers, pack_dot_b=args.pack_dot_b)
     if workload == 'attention':
         options.update(reuse_local_buffers=args.attention_config != 'split32',
                        enable_fast_math=args.attention_config == 'full_fast')

@@ -67,7 +67,11 @@ def main():
     parser.add_argument('--phase', default='P1')
     parser.add_argument('--simulation-mode', choices=['timed', 'functional'], default='timed')
     parser.add_argument('--attention-config', choices=['split32', 'full', 'full_fast'], default='full_fast')
+    parser.add_argument('--gemm-bk', type=int, default=16)
+    parser.add_argument('--reuse-local-buffers', action='store_true')
+    parser.add_argument('--pack-dot-b', action='store_true')
     args = parser.parse_args()
+    tuning = dict(gemm_bk=args.gemm_bk, reuse_local_buffers=args.reuse_local_buffers, pack_dot_b=args.pack_dot_b)
     node = socket.gethostname().split('.')[0]
     if node not in {f'c0{i}' for i in range(6)}:
         parser.error('benchmark execution requires c00–c05')
@@ -105,7 +109,7 @@ def main():
         if implementation == 'auto':
             implementation = 'native_wgmma_dxa' if case['workload'] == 'gemm' else 'native_unfused'
         for repeat in range(-args.warmup, args.repeats):
-            key = json.dumps([args.phase, args.simulation_mode, args.attention_config, case['id'], implementation, args.pattern, args.seed, repeat, hardware_hash, digest])
+            key = json.dumps([args.phase, args.simulation_mode, args.attention_config, tuning, case['id'], implementation, args.pattern, args.seed, repeat, hardware_hash, digest])
             if args.resume and any(r.get('resume_key') == key and r['status'] in {'PASS', 'UNSUPPORTED'}
                                    for r in previous):
                 continue
@@ -131,7 +135,7 @@ def main():
                 'attention_config': args.attention_config if workload == 'attention' and implementation.startswith('triton') else None,
                 'intermediate_precision': ({'scores': 'fp32', 'probabilities': 'fp16' if target == 'attention_tcu' or implementation.startswith('triton') else 'fp32'}
                                            if workload == 'attention' else {}),
-                'requested_timeout_seconds': args.timeout,
+                'requested_timeout_seconds': args.timeout, 'tuning': tuning,
                 'seed': args.seed, 'pattern': args.pattern, 'repeat': repeat, 'warmup': repeat < 0,
                 'simulator': 'simx_'+args.simulation_mode, 'vortex_commit': lock['vortex']['commit'],
                 'triton_commit': lock['triton']['commit'], 'backend_commit': revision,
@@ -164,7 +168,9 @@ def main():
                         command = [sys.executable, str(PROJECT/'benchmarks/triton_worker.py'),
                                    '--case-json', str(work/'case.json'), '--work', str(work),
                                    '--logs', str(logs), '--implementation', implementation,
-                                   '--attention-config', args.attention_config]
+                                   '--attention-config', args.attention_config, '--gemm-bk', str(args.gemm_bk)]
+                        if args.reuse_local_buffers: command.append('--reuse-local-buffers')
+                        if args.pack_dot_b: command.append('--pack-dot-b')
                     else:
                         command = [str(executable), str(binary_dir/'kernel.vxbin'),
                                    str(work), str(work/'output.bin'), *map(str, dims)]

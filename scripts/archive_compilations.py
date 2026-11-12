@@ -14,7 +14,7 @@ import subprocess
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument('--phase', required=True, choices=['P2', 'P3', 'P4', 'P5', 'P6'])
+    parser.add_argument('--phase', required=True, choices=['P2', 'P3', 'P4', 'P5', 'P6', 'R1', 'R2', 'R3', 'R4', 'R5'])
     parser.add_argument('--clean', action='store_true')
     args = parser.parse_args()
     if socket.gethostname().split('.')[0] not in {f'c0{i}' for i in range(6)}:
@@ -24,10 +24,17 @@ def main():
     active = set(subprocess.check_output(['squeue', '-r', '-h', '-u', str(os.getuid()), '-o', '%A'], text=True).split())
     records = []
     prefixes = [args.phase.lower()]+(['exp'] if args.phase == 'P5' else [])
+    allowed_jobs = None
+    if args.phase.startswith('R'):
+        prefixes = ['opt']
+        allowed_jobs = {str(row.get('job_id'))
+                        for row in map(json.loads, (project/'experiments/results.jsonl').read_text().splitlines())
+                        if row.get('phase') == args.phase and row.get('node', '').split('.')[0] == socket.gethostname().split('.')[0]}
     directories = [directory for prefix in prefixes for directory in scratch.glob(prefix+'-*')]
     for directory in sorted(directories):
         match = re.fullmatch('(?:'+'|'.join(prefixes)+r')-(?:sweep-)?(\d+)', directory.name)
         if not match or match[1] in active or directory.is_symlink(): continue
+        if allowed_jobs is not None and match[1] not in allowed_jobs: continue
         destination = project/'experiments/runs'/args.phase/('archive-'+directory.name)
         for name in ['compile', 'triton-cache', 'cache']:
             source = directory/name

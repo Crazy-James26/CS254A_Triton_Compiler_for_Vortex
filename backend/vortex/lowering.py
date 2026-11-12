@@ -86,7 +86,7 @@ def split_top(text, delimiter=','):
 
 class Lowerer:
     def __init__(self, text, num_warps=4, enable_wgmma=False, enable_dxa=False,
-                 reuse_local_buffers=False, enable_fast_math=False):
+                 reuse_local_buffers=False, enable_fast_math=False, pack_dot_b=False):
         self.text = text
         self.num_warps = num_warps
         self.values = {}
@@ -105,6 +105,7 @@ class Lowerer:
         self.buffers = []
         self.loop_depth = 0
         self.enable_fast_math = enable_fast_math
+        self.pack_dot_b = pack_dot_b
 
     @staticmethod
     def symbol(name):
@@ -232,9 +233,21 @@ class Lowerer:
             ty = Type(pointer.type.pointee, pointer.type.shape)
             result = self.dxa_load(name, ty, args) if self.enable_dxa else None
             if result is None:
-                result = self.materialize(name, ty, lambda indices:
+                expression = lambda indices: (
                     f'({args[1].at(indices)} ? *({pointer.at(indices)}) : {args[2].at(indices) if len(args)>2 else "0"})'
                     if len(args)>1 else f'*({pointer.at(indices)})')
+                if (self.pack_dot_b and self.enable_wgmma and ty.element == 'f16'
+                        and len(ty.shape) == 2 and ty.shape[1] == 8
+                        and self.uses.get(name) == [('tt.dot', 1)]):
+                    result = self.allocate(name, ty)
+                    symbol = self.symbol(name)
+                    self.emit(f'for (uint32_t i=tid; i<{math.prod(ty.shape)}; i+=nt) {{')
+                    self.emit(f'  {symbol}[PackedTcu::b_blockmajor_idx(i/8,i%8)] = {expression(self.coordinates("i",ty.shape))};')
+                    self.emit('}')
+                    self.emit('__syncthreads();')
+                    result.layout = 'block_major'
+                else:
+                    result = self.materialize(name, ty, expression)
         elif opcode == 'tt.store':
             pointer, data = args[:2]
             coords = self.coordinates('i', pointer.type.shape)
@@ -632,6 +645,8 @@ class Lowerer:
 #include <math.h>
 '''
         if self.tensor_call_sites: helpers += '#include <vx_tensor.h>\n'
+        if self.pack_dot_b:
+            helpers += 'using PackedTcu = vortex::tensor::wgmma_context<4, vortex::tensor::fp16, vortex::tensor::fp32, false, 8>;\n'
         if self.dxa_descriptors: helpers += '#include <vx_dxa.h>\n#include <vx_barrier.h>\n'
         body = '\n'.join(self.lines)
         if 'vortex_exp(' in body: helpers += '#include "fp32_math.h"\n'

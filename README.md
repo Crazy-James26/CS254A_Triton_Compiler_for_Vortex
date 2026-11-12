@@ -3,7 +3,7 @@
 Jiahao Zhang and Qiangsheng Yin — CS254 research project.
 
 Original materials are in `doc/`: the proposal PDF and the implementation plan
-are byte-for-byte copies of the supplied attachments. The current scope is P0–P6.
+are byte-for-byte copies of the supplied attachments. The initial delivery covers P0–P6; continuing optimization is tracked below.
 
 See [phase goals](doc/goals.md), [implementation log](docs/implementation_log.md),
 and [course report](reports/final_report.md) for progress and verification.
@@ -24,3 +24,11 @@ individual cases, timeout/resume, numerical checks and plot regeneration.
 including timeouts. [Raw records](experiments/results.jsonl) preserve failed and
 interrupted attempts; [summaries](experiments/summaries/final_results.csv) contain
 only supported measurements with missing metrics left empty.
+# Continuing optimization
+
+The user has requested at least five additional optimization rounds. Follow
+[the round goals](doc/optimization_goals.md) and the evidence in
+[R1](reports/optimization/R1.md) and [R2](reports/optimization/R2.md).
+The original P0–P6 report is a retained delivery snapshot; its coverage counts
+must not be read as the current optimization status. New acceptance requires
+complete 1024 GEMM/attention verification; 2048 GEMM is no longer required.
