@@ -533,3 +533,15 @@ completed successfully. No other project's allocation or files were changed.
 Cleanup651372 completed0:0 and archived the final retired c00 T1 workspace.
 The final local-link/snapshot check passed; no Triton allocations remain.
 Home was609/2048GiB at the last check after concurrent external cleanup.
+
+## Full size/baseline coverage disclosure
+
+The user requested every size and asked why naive and T1 were absent. Added a
+combined coverage report from the unchanged original and optimization datasets.
+Native and naive/T0 are separate columns. All five GEMM T1 sizes have results;
+attention T1 has no timed runs. The full matrix has 47 PASS, 14 NOT_RUN and 14
+historical TIMEOUT cells out of 75. The earlier 40/40 gate is the selected
+GEMM Native/T1/T2/T3 plus attention T2/T3 subset, not complete baseline coverage.
+Updated the summary, final verifier and report pipeline to disclose both scopes;
+proposed R6 starts by closing the baseline gap. No new simulations or invented
+measurements were introduced by this reporting change.

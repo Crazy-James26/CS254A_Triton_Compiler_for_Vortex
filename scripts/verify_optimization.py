@@ -3,6 +3,7 @@
 
 import hashlib
 import csv
+from collections import Counter
 import json
 import math
 from pathlib import Path
@@ -19,8 +20,16 @@ assert not manifest['provisional'] and not manifest['missing']
 assert manifest['raw_sha256'] == hashlib.sha256(Path(manifest['raw_path']).read_bytes()).hexdigest()
 assert len(manifest['results']) == 40
 evidence = []
+with (directory/'coverage.csv').open() as stream:
+    coverage = list(csv.DictReader(stream))
+coverage_by_case = {(r['case_id'], r['implementation']): r for r in coverage}
+assert len(coverage) == len(coverage_by_case) == 75
+coverage_counts = Counter(r['status'] for r in coverage)
+assert coverage_counts == {'PASS': 47, 'NOT_RUN': 14, 'TIMEOUT': 14}
 for item in manifest['results']:
     row = item['representative']
+    cell = coverage_by_case[(row['case_id'], row['implementation'])]
+    assert cell['status'] == 'PASS' and float(cell['device_cycles']) == item['device_cycles']
     assert row['status'] == 'PASS' and row['correctness']['passed']
     assert row['simulator'] == 'simx_timed'
     assert row['performance']['device_cycles'] > 0
@@ -80,9 +89,11 @@ for name in ['gemm_cycles', 'attention_cycles', 'pipeline_tradeoff', 'wgmma_widt
     for extension in ['png', 'pdf', 'svg']:
         assert (directory/f'figures/{name}.{extension}').stat().st_size > 1000
 output = dict(status='PASS', selected_measurements=40, evidence=evidence,
+              full_matrix=dict(cells=75, complete=47, not_run=14, historical_timeout=14),
               raw_sha256=manifest['raw_sha256'], figures=12,
               compressed_cache_archives=archive_check['compressed_archives'],
               original_cache_files=archive_check['original_tracked_files'],
               limits=['SimX only; no RTL/board validation', 'T1 1024 retains conservative synchronization'])
 (directory/'verification.json').write_text(json.dumps(output, indent=2)+'\n')
 print('PASS: 40 complete timed/numerical results, counter/binary contracts, 12 figures and original snapshot')
+print('Full baseline matrix: 47/75 complete; 14 not run and 14 historical timeouts')

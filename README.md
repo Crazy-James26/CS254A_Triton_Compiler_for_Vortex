@@ -29,6 +29,9 @@ only supported measurements with missing metrics left empty.
 
 Five additional optimization rounds R1–R5 are complete (40/40 selected
 timed/numerical measurements, including the required 1024 cases). See
+the [full size/baseline matrix](reports/optimization/coverage.md) for the wider
+scope: 47/75 cells have complete results; missing measurements and historical
+timeouts remain explicit. See
 [the round goals](doc/optimization_goals.md) and the evidence in
 [R1](reports/optimization/R1.md), [R2](reports/optimization/R2.md),
 [R3](reports/optimization/R3.md), [R4](reports/optimization/R4.md), and

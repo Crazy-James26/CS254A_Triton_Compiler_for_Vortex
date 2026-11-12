@@ -23,6 +23,7 @@ if [ "${1:-final}" = ablations ]; then
     exit
 fi
 "$python" "$project/reports/optimization/analyze.py" --freeze
+"$python" "$project/reports/optimization/coverage.py"
 "$python" "$project/reports/optimization/plot.py"
 "$python" "$project/scripts/verify_optimization.py"
 "$python" "$project/scripts/verify_delivery.py"

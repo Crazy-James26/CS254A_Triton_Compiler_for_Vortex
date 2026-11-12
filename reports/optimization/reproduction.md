@@ -92,6 +92,11 @@ coverage/counter/binary audit. It also checks the original P0–P6 snapshot agai
 its original SHA256. Detailed commands, generated C++, LLVM IR, assembly, ELF,
 metadata, numerical metrics and failed attempts remain under `experiments/runs`.
 
+`coverage.csv` and `coverage.md` combine the selected optimization points with
+the retained Native/T0 measurements. They disclose the full 75-cell matrix,
+including 14 unmeasured cells and 14 historical timeouts. Their 47 complete
+cells are a different scope from the forty-point optimization acceptance gate.
+
 ## Re-run correctness checks and cleanup
 
 ```bash

@@ -5,6 +5,19 @@ implementation or timing is claimed. The baseline is the frozen forty-result
 evaluation in reports/optimization; R1–R5 acceptance remains in
 doc/optimization_goals.md.
 
+## First close the missing baseline coverage
+
+The full Native/naive-T0/T1/T2/T3 matrix has 47/75 complete cells, not 75/75.
+Attention T1 was not measured at any required size. GEMM T0 was measured only
+at 64; other T0 and larger native-attention cells are unmeasured or retain old
+timeouts. See reports/optimization/coverage.md for every cell and its source.
+Complete the missing attention T1 ablation and retry the historical baseline
+timeouts with suitable resources/deadlines. Measure the smaller T0 sizes first
+to budget larger simulations. A deadline change is not a cycle reduction;
+all completed points still require full CPU checking. Keep uncompleted cells
+explicit and do not infer their cycles. Close this evidence gap before claiming
+a complete size-by-size comparison of all variants.
+
 ## T1: remove intermediate A storage in readonly loops
 
 At matched BK64 on 256³, the R2 T1 control retires 26478656 instructions

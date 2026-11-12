@@ -1,9 +1,16 @@
 # Triton for Vortex: optimization rounds R1–R5
 
-**Status: all five rounds R1–R5 complete; forty selected measurements pass.**
+**R1–R5 optimization gates: 40/40 selected points pass. Full baseline matrix: 47/75 complete.**
 The [measurement table](results.md) and [independent audit](verification.json)
 use a frozen raw snapshot. A timeout, cancellation or scheduler preemption does
 not count as numerical verification. See [round goals](../../doc/optimization_goals.md).
+
+This gate covers GEMM Native/T1/T2/T3 and attention T2/T3 only. The
+[full size/baseline matrix](coverage.md), including naive/T0, contains 75 cells:
+47 have complete measured results, 14 were not run, and 14 retain historical
+timeouts. In particular, attention T1 has no timed measurements. The five-round
+gate does not establish complete baseline or ablation coverage. Historical
+small native-attention and T0 measurements remain valid and are included there.
 
 ## Scope and method
 
