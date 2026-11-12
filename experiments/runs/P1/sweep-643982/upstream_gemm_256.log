@@ -1,0 +1,44 @@
+Running: make -C "./ci/../tests/regression/sgemm_tcu_wg_dxa_mcast" runtime-simx > /dev/null
+Running: OPTS="-m256 -n256 -k256" make -C "./ci/../tests/regression/sgemm_tcu_wg_dxa_mcast" run-simx
+make: Entering directory '/scratch/jameszhang23/Triton_2_Vortex_Compiler/p0-643899/build32_tensor_dxa/tests/regression/sgemm_tcu_wg_dxa_mcast'
+CONFIGS=" -DVX_CFG_EXT_TCU_ENABLE -DVX_CFG_EXT_DXA_ENABLE -DVX_CFG_NUM_WARPS=16 -DVX_CFG_ISSUE_WIDTH=4 -DVX_CFG_TCU_WGMMA_ENABLE -DWGMMA_RS"     make -C /scratch/jameszhang23/Triton_2_Vortex_Compiler/p0-643899/build32_tensor_dxa/sw/runtime/stub DESTDIR=/scratch/jameszhang23/Triton_2_Vortex_Compiler/p0-643899/build32_tensor_dxa/sw/runtime
+make[1]: Entering directory '/scratch/jameszhang23/Triton_2_Vortex_Compiler/p0-643899/build32_tensor_dxa/sw/runtime/stub'
+make[1]: Nothing to be done for 'all'.
+make[1]: Leaving directory '/scratch/jameszhang23/Triton_2_Vortex_Compiler/p0-643899/build32_tensor_dxa/sw/runtime/stub'
+CONFIGS=" -DVX_CFG_EXT_TCU_ENABLE -DVX_CFG_EXT_DXA_ENABLE -DVX_CFG_NUM_WARPS=16 -DVX_CFG_ISSUE_WIDTH=4 -DVX_CFG_TCU_WGMMA_ENABLE -DWGMMA_RS"     make -C /scratch/jameszhang23/Triton_2_Vortex_Compiler/p0-643899/build32_tensor_dxa/sw/runtime/simx DESTDIR=/scratch/jameszhang23/Triton_2_Vortex_Compiler/p0-643899/build32_tensor_dxa/sw/runtime
+make[1]: Entering directory '/scratch/jameszhang23/Triton_2_Vortex_Compiler/p0-643899/build32_tensor_dxa/sw/runtime/simx'
+DESTDIR=/scratch/jameszhang23/Triton_2_Vortex_Compiler/p0-643899/build32_tensor_dxa/sw/runtime make -C /scratch/jameszhang23/Triton_2_Vortex_Compiler/p0-643899/build32_tensor_dxa/sim/simx /scratch/jameszhang23/Triton_2_Vortex_Compiler/p0-643899/build32_tensor_dxa/sw/runtime/libsimx.so
+make[2]: Entering directory '/scratch/jameszhang23/Triton_2_Vortex_Compiler/p0-643899/build32_tensor_dxa/sim/simx'
+make[2]: Leaving directory '/scratch/jameszhang23/Triton_2_Vortex_Compiler/p0-643899/build32_tensor_dxa/sim/simx'
+make[1]: Leaving directory '/scratch/jameszhang23/Triton_2_Vortex_Compiler/p0-643899/build32_tensor_dxa/sw/runtime/simx'
+LD_LIBRARY_PATH=/scratch/jameszhang23/Triton_2_Vortex_Compiler/p0-643899/build32_tensor_dxa/sw/runtime:/scratch/jameszhang23/Triton_2_Vortex_Compiler/p0-643899/build32_tensor_dxa/sw/runtime:/mnt/software/spack/opt/spack/linux-ubuntu22.04-x86_64_v3/gcc-12.1.0/boost-1.82.0-bcbtzug7evlvf6xeisklxnl7ttliqgbl/lib:/mnt/software/spack/opt/spack/linux-ubuntu22.04-x86_64_v3/gcc-12.1.0/libpng-1.6.39-eyzl5upcbrju5jyftq62yy275hdxv54d/lib:/opt/xilinx/xrt/lib:/opt/spack/opt/spack/linux-ubuntu22.04-x86_64_v3/gcc-12.1.0/openmpi-4.1.6-2rsgabfhnsjx5jnxgq5nygtfuy3qyesn/lib:/opt/xilinx/xrt/lib VORTEX_DRIVER=simx ./sgemm_tcu_wg_dxa_mcast -m256 -n256 -k256
+open device connection
+input type: fp16, output type: fp32
+WGMMA tile: M=4, N=8, K=8
+CTA tile: M=16 (warps=4)
+grid: 32x16
+block: 16x1
+matrix A: 256x256
+matrix B: 256x256
+smem: 384 bytes
+mc_group_size=4 (intra-core multicast)
+allocate device memory
+A_addr=0x10000
+B_addr=0x30000
+C_addr=0x50000
+upload source data
+load kernel module
+start device
+download result
+wait for completion
+[VXDRV] Warning: CP has not retired a command in 10s.
+[VXDRV]   Q_SEQNUM=49 target=50 CP_CTRL=0x00000001 CP_STATUS=0x00000001 Q_ERROR=0x00000000
+[VXDRV]   RING_BASE=0x0000555dadf31280 HEAD_ADDR=0x0000555dadf41300 CMPL_ADDR=0x0000555dadf41400
+[VXDRV]   RING_SIZE_LOG2=16 Q_CONTROL=0x00000001 Q_TAIL=0x0000000000000c80
+[VXDRV]   The ring was accepted but nothing is executing. Set VORTEX_CP_POLL_TIMEOUT_S=<sec> to abort instead of spinning.
+Elapsed time: 20651 ms
+verify result
+reference drift: max=7 ULP, bound=51 ULP (K=256)
+PERF: instrs=3278912, cycles=4967929, IPC=0.660
+PASSED!
+make: Leaving directory '/scratch/jameszhang23/Triton_2_Vortex_Compiler/p0-643899/build32_tensor_dxa/tests/regression/sgemm_tcu_wg_dxa_mcast'

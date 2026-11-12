@@ -22,6 +22,15 @@ export TRITON_VORTEX_WORK="$work/compile" TRITON_CACHE_DIR="$work/triton-cache"
 export LD_LIBRARY_PATH="$TRITON_VORTEX_BUILD/sw/runtime:$LD_LIBRARY_PATH"
 export TMPDIR="$work/tmp"
 mkdir -p "$TMPDIR" "$TRITON_VORTEX_WORK"
+for previous in /scratch/jameszhang23/Triton_2_Vortex_Compiler/p2-*; do
+    [ "$previous" = "$work" ] && continue
+    [ -d "$previous/compile" ] || continue
+    failed="$project/experiments/runs/P2/archive-$(basename "$previous")"
+    [ -d "$failed" ] && continue
+    mkdir -p "$failed/compiler" "$failed/ttir-cache"
+    rsync -a --exclude='*.o' "$previous/compile/" "$failed/compiler/"
+    rsync -a "$previous/triton-cache/" "$failed/ttir-cache/"
+done
 site=$($python -c 'import site; print(site.getsitepackages()[0])')
 if [ ! -e "$site/triton/backends/vortex" ]; then
     ln -s "$project/backend/vortex/backend" "$site/triton/backends/vortex"

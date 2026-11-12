@@ -137,6 +137,7 @@ class VortexBackend(BaseBackend):
         source.write_text(source_text)
         _, _, tools = cls.paths()
         cls.run_tool([str(tools/'llvm-vortex/bin/clang++'), *cls.flags(), '-std=c++17',
+                      '-ffp-contract='+('fast' if metadata['enable_fp_fusion'] else 'off'),
                       '-S', '-emit-llvm', str(source), '-o', 'kernel.ll'], directory)
         return (directory/'kernel.ll').read_text()
 

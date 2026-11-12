@@ -50,9 +50,13 @@ class Type:
 class Value:
     type: Type
     expression: object
+    typed: bool = False
 
     def at(self, indices):
-        return self.expression(tuple(indices))
+        expression = self.expression(tuple(indices))
+        if not self.typed and self.type.element.startswith('i') and not self.type.pointer:
+            return f'static_cast<{self.type.ctype}>({expression})'
+        return expression
 
 
 def split_top(text, delimiter=','):
@@ -96,13 +100,13 @@ class Lowerer:
             raise NotImplementedError(f'tile needs {self.local_bytes} bytes of local memory')
         symbol = 'v_'+name.lstrip('%')
         self.emit(f'auto {symbol} = reinterpret_cast<{ty.ctype}*>(smem+{offset});')
-        return Value(ty, lambda indices: f'{symbol}[{self.flat_index(indices, ty.shape)}]')
+        return Value(ty, lambda indices: f'{symbol}[{self.flat_index(indices, ty.shape)}]', typed=True)
 
     def materialize(self, name, ty, expression):
         if not ty.shape:
             symbol = 'v_'+name.lstrip('%')
             self.emit(f'{ty.ctype} {symbol} = {expression(())};')
-            return Value(ty, lambda indices: symbol)
+            return Value(ty, lambda indices: symbol, typed=True)
         value = self.allocate(name, ty)
         coords = self.coordinates('i', ty.shape)
         self.emit(f'for (uint32_t i=tid; i<{math.prod(ty.shape)}; i+=nt) {{')
@@ -180,16 +184,28 @@ class Lowerer:
             symbol = {'addi': '+', 'subi': '-', 'muli': '*', 'addf': '+', 'subf': '-', 'mulf': '*', 'divf': '/',
                       'andi': '&', 'ori': '|', 'xori': '^', 'divsi': '/', 'remsi': '%'}[opcode.split('.')[1]]
             ty = args[0].type
-            result = Value(ty, lambda indices: f'({args[0].at(indices)} {symbol} {args[1].at(indices)})')
+            if opcode in {'arith.addi', 'arith.subi', 'arith.muli'}:
+                unsigned = 'uint64_t' if ty.size == 8 else 'uint32_t'
+                result = Value(ty, lambda indices: f'({unsigned}({args[0].at(indices)}) {symbol} {unsigned}({args[1].at(indices)}))')
+            else:
+                result = Value(ty, lambda indices: f'({args[0].at(indices)} {symbol} {args[1].at(indices)})')
         elif opcode in {'arith.cmpi', 'arith.cmpf'}:
             predicate = text.split(' ', 2)[1].rstrip(',')
             symbol = {'slt': '<', 'sle': '<=', 'sgt': '>', 'sge': '>=', 'eq': '==', 'ne': '!=',
                       'olt': '<', 'ole': '<=', 'ogt': '>', 'oge': '>=', 'oeq': '==', 'one': '!='}.get(predicate)
             if symbol is None: raise NotImplementedError(predicate)
-            result = Value(Type('i1', args[0].type.shape), lambda indices: f'({args[0].at(indices)} {symbol} {args[1].at(indices)})')
+            if opcode == 'arith.cmpf' and predicate == 'one':
+                result = Value(Type('i1', args[0].type.shape), lambda indices:
+                    f'(!__builtin_isnan({args[0].at(indices)}) && !__builtin_isnan({args[1].at(indices)}) && ({args[0].at(indices)} != {args[1].at(indices)}))')
+            else:
+                result = Value(Type('i1', args[0].type.shape), lambda indices: f'({args[0].at(indices)} {symbol} {args[1].at(indices)})')
         elif opcode in {'arith.extsi', 'arith.extui', 'arith.trunci', 'arith.sitofp', 'arith.uitofp', 'arith.fptosi', 'arith.extf', 'arith.truncf', 'arith.index_cast'}:
             ty = Type.parse(text.rsplit(' to ', 1)[1])
-            result = Value(ty, lambda indices: f'static_cast<{ty.ctype}>({args[0].at(indices)})')
+            if opcode in {'arith.extui', 'arith.uitofp'}:
+                unsigned = f'uint{args[0].type.size*8}_t'
+                result = Value(ty, lambda indices: f'static_cast<{ty.ctype}>({unsigned}({args[0].at(indices)}))')
+            else:
+                result = Value(ty, lambda indices: f'static_cast<{ty.ctype}>({args[0].at(indices)})')
         elif opcode == 'arith.select':
             result = Value(args[1].type, lambda indices: f'({args[0].at(indices)} ? {args[1].at(indices)} : {args[2].at(indices)})')
         elif opcode == 'tt.dot':
@@ -250,9 +266,12 @@ class Lowerer:
         helpers = '''#include <vx_spawn2.h>
 #include <stdint.h>
 #include <stddef.h>
-static inline float float_bits(uint32_t x) { union { uint32_t u; float f; } v; v.u=x; return v.f; }
-static inline _Float16 half_bits(uint16_t x) { union { uint16_t u; _Float16 f; } v; v.u=x; return v.f; }
 '''
+        body = '\n'.join(self.lines)
+        if 'float_bits(' in body:
+            helpers += 'static inline float float_bits(uint32_t x) { union { uint32_t u; float f; } v; v.u=x; return v.f; }\n'
+        if 'half_bits(' in body:
+            helpers += 'static inline _Float16 half_bits(uint16_t x) { union { uint16_t u; _Float16 f; } v; v.u=x; return v.f; }\n'
         header = 'struct KernelArgs {\n'+'\n'.join(fields)+'\n};\n'
         checks = f'static_assert(sizeof(KernelArgs)=={total}, "kernel argument ABI size");\n'
         checks += ''.join(f'static_assert(offsetof(KernelArgs,a{i})=={entry["offset"]}, "argument offset");\n' for i, entry in enumerate(abi))

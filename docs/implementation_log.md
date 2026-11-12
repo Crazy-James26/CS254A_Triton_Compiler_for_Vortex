@@ -231,3 +231,34 @@ diagnostics. P2 remains IN_PROGRESS, and no device-execution claim is made.
 Diagnosis/next action: preserve TTIR's typed signed comparisons through deferred
 C++ expressions and explicit wrapping integer arithmetic, then retry in ordered
 fail-fast tests. Preserve failed sources/commands/cache output from scratch.
+
+## IR-009 — P2 execution and gate passed
+
+Objective: validate the real compiler path, ABI, masks and grid mapping.
+
+Changes: preserve signed i32 representations and use unsigned arithmetic for
+wrap; emit only required literal helpers; distinguish already-typed storage from
+expressions so integer loads remain assignable. Respect FP contraction options
+and unsigned extension semantics. Reproduction script installs the plugin only
+in the project scratch environment and archives earlier generated artifacts.
+
+Validation: 644067 failed on unused literal helpers; 644072 passed six genuine
+Triton execution tests. 644081 passed those six but exposed lvalue-cast errors in
+the new integer wrap test. 644085 passed all seven tests in 6.339s, including
+copy, vector-add, in-place affine, zero mask, 3D grid, masked 19×13×11 GEMM and
+i32 overflow. No handwritten device kernel or CUDA execution substitutes for
+the generated code. All compiler-stage artifacts are retained; no TTGIR is
+generated in this direct TTIR-to-C++ route.
+
+Results: P2 gate COMPLETE, P3 IN_PROGRESS. A final P2 archival rerun adds full
+version/input/configuration provenance to each record. P1's bounded sweep also
+finished; unchanged upstream GEMM 64/128/256 passed with 86043/639597/4967929
+cycles, and all 16 primary shapes have explicit statuses.
+
+Next action: add loop-carried tile semantics and WGMMA lowering, verify emitted
+tensor instructions, then run the six full GEMM sizes and masked boundary cases.
+
+P2 final provenance rerun 644140: all seven PASS in 6.491s. Device cycles are
+1614 (copy), 2795 (add), 1702 (in-place affine), 1441 (empty mask), 7238 (3D
+grid), 191444 (masked small SIMT GEMM), 2099 (integer wrap). GEMM max abs error
+is 8.20e-8; other outputs match exactly. Input/version/config hashes are stored.

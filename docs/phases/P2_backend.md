@@ -1,6 +1,9 @@
 # P2 — Minimal compiler backend
 
-Status: IN_PROGRESS. P0 and P1 gates passed before this work.
+Status: COMPLETE. Seven end-to-end tests passed in job 644085 (6.339s total).
+P0 and P1 gates passed before this work.
+
+The final provenance/archival rerun 644140 also passed all seven (6.491s).
 
 ## What was implemented?
 
@@ -28,13 +31,35 @@ readback. Exact aliasing is retained; partial-overlap views are unsupported.
 
 Job 644061 discovered the backend and emitted generated C++ from all six genuine
 Triton test sources. Compilation stopped on signed/unsigned index comparisons;
-there has been no successful compiler-generated device execution yet.
+subsequent jobs corrected typed expression handling and unused helper emission.
+Job 644072 passed the six original device tests. The added integer-wrap test
+exposed casts being applied to lvalue storage; typed storage now stays an lvalue.
+Job 644085 then passed all seven tests.
 
 ## What are the results?
 
-Initial compile attempts: FAIL (-Werror=sign-compare). Raw per-case errors are in
-experiments/runs/P2/, generated sources/tool logs in the job's scratch directory
-until archived by the recovery job. No P2 gate or performance claim is made.
+Initial attempts and failures are retained in experiments/runs/P2/, including
+archived generated source, TTIR cache and tool logs. Successful tests preserve
+TTIR, generated C++, LLVM IR, RISC-V assembly, ELF/vxbin and disassembly.
+
+Passing device cases: 37-element copy with untouched tail, 73-element vector add,
+in-place affine operation, all-false load/store mask, 3×2×2 CTA launch, 19×13 by
+13×11 FP16/FP32 GEMM with masked M/N/K edges, and i32 wrap at INT_MIN/INT_MAX.
+The existing Vortex kernel annotation/startup/link/symbol mechanism survived both
+LLVM/assembly file boundaries, as confirmed by loading and executing named entries.
+
+| Final case | Device cycles | Max absolute error |
+| --- | ---: | ---: |
+| copy and untouched tail | 1614 | 0 |
+| vector add | 2795 | 0 |
+| in-place affine | 1702 | 0 |
+| all-false mask | 1441 | 0 |
+| 3D grid copy | 7238 | 0 |
+| masked small SIMT GEMM | 191444 | 8.20e-8 |
+| integer wrap | 2099 | 0 (also checked exact array equality) |
+
+Each final record includes source/compilation identity, Vortex/Triton commits,
+hardware hash, input hashes, grid/constants, node/job and compilation time.
 
 ## What did we learn?
 
@@ -45,6 +70,9 @@ Fix operand representation and wrap arithmetic; do not suppress the diagnostic.
 
 ## What remains?
 
-Correct typed integer lowering, verify kernel annotations survive the LLVM/asm
-file boundary, run copy/vector-add/elementwise/mask/grid and small GEMM, preserve
-all IR/assembly/binary stages, and document numerical/unsupported boundaries.
+P2 gate is satisfied. This is an explicit compilation-and-launch API using CPU
+NumPy buffers, not PyTorch/CUDA integration. The normal Triton JIT launcher syntax
+and noncontiguous/partially overlapping buffers are not yet implemented. The
+lowerer supports the tested straight-line subset and rejects unsupported ops.
+SCF loops, WGMMA and DXA lowering are P3/P4 work; the current dot is ordinary
+SIMT floating-point code. No full-sized GEMM claim is made here.

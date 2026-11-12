@@ -12,8 +12,11 @@ from benchmarks.records import load_records
 
 def matched_speedup(native, triton):
     for field in ['shape', 'dtype', 'seed', 'pattern', 'hw_config_hash', 'input_sha256']:
-        if field not in native or field not in triton or native[field] != triton[field]:
+        if (field not in native or field not in triton or native[field] is None
+                or triton[field] is None or native[field] != triton[field]):
             raise ValueError(f'incomparable {field}')
+    if not native['input_sha256']:
+        raise ValueError('input identity is unavailable')
     if native.get('workload') == 'attention':
         for field in ['layout', 'intermediate_precision']:
             if field not in native or field not in triton or native[field] != triton[field]:

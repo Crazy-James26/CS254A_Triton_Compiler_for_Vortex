@@ -1,7 +1,10 @@
 import json
+import hashlib
 import os
 from pathlib import Path
 import shutil
+import socket
+import subprocess
 import sys
 import time
 import traceback
@@ -18,7 +21,7 @@ sys.path.insert(0, str(PROJECT))
 sys.path.insert(0, str(PROJECT/'scripts'))
 from backend.vortex.backend.driver import VortexDriver
 from kernels.copy import copy_kernel, copy_grid
-from kernels.vector_add import vector_add, affine
+from kernels.vector_add import vector_add, affine, integer_add
 from kernels.gemm import gemm_one_k_tile
 from baselines.cpu.reference import gemm_reference
 from baselines.cpu.correctness import compare
@@ -26,13 +29,25 @@ from record_p0 import append
 
 
 class EndToEnd(unittest.TestCase):
-    def compile_and_run(self, function, signature, constants, grid, args, expected, output):
+    def compile_and_run(self, function, signature, constants, grid, args, expected, output, seed=None):
         run_id = f'p2_{function.__name__}_{uuid.uuid4().hex}'
         logs = PROJECT/'experiments/runs/P2'/run_id
         logs.mkdir()
+        lock = json.loads((PROJECT/'environment.lock').read_text())
+        hardware = json.loads((PROJECT/'experiments/configs/vortex.json').read_text())
+        revision = subprocess.check_output(['git', '-C', str(PROJECT), 'rev-parse', 'HEAD'], text=True).strip()
         record = dict(run_id=run_id, phase='P2', workload=function.__name__,
                       implementation='triton_t0', status='NOT_RUN', grid=grid,
-                      signature=signature, constants=constants, performance={}, artifacts={})
+                      signature=signature, constants=constants, seed=seed,
+                      simulator='simx_timed', vortex_commit=lock['vortex']['commit'],
+                      triton_commit=lock['triton']['commit'], backend_commit=revision,
+                      hw_config_hash=hardware['variants']['tensor_dxa']['sha256'],
+                      node=socket.gethostname(), job_id=os.environ.get('SLURM_JOB_ID'),
+                      output_shape=output.shape,
+                      input_sha256={str(i): hashlib.sha256(value.tobytes()).hexdigest()
+                                    for i, value in enumerate(args) if isinstance(value, np.ndarray)},
+                      performance=dict(device_cycles=None, retired_instructions=None, compile_time_ms=None,
+                                       tcu_utilization=None, dxa_utilization=None), artifacts={})
         try:
             start = time.monotonic()
             compiled = triton.compile(ASTSource(function, signature, constexprs=constants),
@@ -47,6 +62,7 @@ class EndToEnd(unittest.TestCase):
             for name in ['kernel.elf', 'kernel.dump', 'commands.jsonl', 'tools.log']:
                 if (source/name).exists(): shutil.copy2(source/name, logs/name)
             record['metadata'] = compiled.metadata._asdict()
+            record['compilation_hash'] = compiled.hash
             record['metadata']['target'] = vars(compiled.metadata.target)
             record['performance'].update(VortexDriver().launch(compiled, grid, args))
             metrics = compare(output, expected, atol=0.0001, rtol=0.0001)
@@ -81,7 +97,7 @@ class EndToEnd(unittest.TestCase):
         x, y = (rng.uniform(-1, 1, 73).astype(np.float32) for _ in range(2))
         z = np.full_like(x, np.nan)
         self.compile_and_run(vector_add, dict(x='*fp32', y='*fp32', output='*fp32', count='i32', BLOCK='constexpr'),
-                             dict(BLOCK=32), (3,), [x, y, z, 73], x+y, z)
+                             dict(BLOCK=32), (3,), [x, y, z, 73], x+y, z, seed=42)
 
     def test_03_inplace_affine(self):
         x = np.arange(47, dtype=np.float32)/16
@@ -102,7 +118,17 @@ class EndToEnd(unittest.TestCase):
         signature = dict(a='*fp16', b='*fp16', c='*fp32', M='i32', N='i32', K='i32',
                          BM='constexpr', BN='constexpr', BK='constexpr')
         self.compile_and_run(gemm_one_k_tile, signature, dict(BM=16, BN=8, BK=16),
-                             (2, 2), [a, b, c, 19, 11, 13], gemm_reference(a, b), c)
+                             (2, 2), [a, b, c, 19, 11, 13], gemm_reference(a, b), c, seed=17)
+
+    def test_07_integer_wrap(self):
+        x = np.array([2147483647, -2147483648, -2, -1, 0, 1, 7, -9], dtype=np.int32)
+        y = np.array([1, -1, 4, -7, 9, 5, -3, 2], dtype=np.int32)
+        expected = (x.view(np.uint32)+y.view(np.uint32)).view(np.int32)
+        output = np.zeros_like(x)
+        self.compile_and_run(integer_add,
+            dict(x='*i32', y='*i32', output='*i32', count='i32', BLOCK='constexpr'),
+            dict(BLOCK=32), (1,), [x, y, output, 8], expected, output)
+        np.testing.assert_array_equal(output, expected)
 
 
 if __name__ == '__main__':
