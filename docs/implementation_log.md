@@ -468,3 +468,23 @@ Block-major barrier elision has mixed results: T3 BK64 256³ improves 5.2%, whil
 best T2 remains R2's conservative setting. S128D128 T2 falls from 50.45M to
 21.78M cycles. T3 D128 must split output and repeats QK/softmax. R5 will test
 NRC16, select using S128, and complete large CPU-verified runs in parallel.
+
+## OPT-R5 — Width tuning, alias guard, and large-case closure (in progress)
+
+NRC16 lowering passes FP16/FP32 flag decoding and unchanged dynamic TCU work.
+S128 selects NRC16 for T2 D64/D128 and T3 D128, NRC8 for T3 D64. Choices were
+frozen before S256/512/1024 evaluation; see R5_selection.json. T3 GEMM1024 passes
+at 253874273 cycles; tuned T2 remains faster at 232457396 versus native354166373.
+
+An observer regression exposed premature reuse through a transposed view whose
+source had another consumer. Restrict ownership transfer to single-use sources;
+other transposes retain the copy path. The regression and full related checks
+pass after repair. Both attention paths generate byte-identical C++/ELF before
+and after the guard (view_guard_equivalence.json). Large running kernels are
+unchanged. Failed pre-fix numerical evidence is retained.
+
+Moved the T1 1024 control from c00 to c04 after identical C++/ELF checks and a
+99.6s c04 256³ timing. Stopped only own duplicate job646660; recorded CANCELLED,
+not TIMEOUT. Replacement646922 continues. New default sweeps exclude retired
+2048; the original case and historical P0-P6 dataset remain available. Original
+raw snapshot SHA256 matches the prior final manifest exactly.

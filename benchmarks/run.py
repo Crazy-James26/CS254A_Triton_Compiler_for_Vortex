@@ -101,7 +101,7 @@ def main():
     cases = []
     for name in ['gemm', 'attention']:
         cases.extend(json.loads((PROJECT/f'benchmarks/cases/{name}.json').read_text())['cases'])
-    selected = set(args.case or [c['id'] for c in cases])
+    selected = set(args.case or [c['id'] for c in cases if not c.get('retired', False)])
     if selected - {c['id'] for c in cases}:
         parser.error('unknown case: '+str(selected - {c['id'] for c in cases}))
     previous = []

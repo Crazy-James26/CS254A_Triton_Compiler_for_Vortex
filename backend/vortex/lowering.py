@@ -235,7 +235,10 @@ class Lowerer:
                 order = tuple(map(int, re.search(r'order = array<i32: ([^>]+)>', text)[1].split(',')))
                 result = Value(ty, lambda indices: source.at(tuple(indices[order.index(i)] for i in range(len(order)))))
                 if (self.direct_b_views and order == (1, 0) and source.typed
-                        and source.layout == 'row_major'):
+                        and source.layout == 'row_major'
+                        and self.uses.get(operands[0]) == [('tt.trans', 0)]):
+                    # Releasing the view after dot must not free a source that
+                    # still has another observer. Such views keep the copy path.
                     result.typed, result.buffer, result.layout = True, source.buffer, 'k_major'
         elif opcode == 'tt.addptr':
             result = Value(args[0].type, lambda indices: f'({args[0].at(indices)}+{args[1].at(indices)})')

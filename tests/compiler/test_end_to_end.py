@@ -36,13 +36,14 @@ class EndToEnd(unittest.TestCase):
 
     def compile_and_run(self, function, signature, constants, grid, args, expected, output,
                         seed=None, expected_tcu=None, expected_probes=None, validator=None):
-        run_id = f'{self.phase.lower()}_{function.__name__}_{uuid.uuid4().hex}'
-        logs = PROJECT/'experiments/runs'/self.phase/run_id
+        phase = os.environ.get('TRITON_OPT_PHASE', self.phase)
+        run_id = f'{phase.lower()}_{function.__name__}_{uuid.uuid4().hex}'
+        logs = PROJECT/'experiments/runs'/phase/run_id
         logs.mkdir(parents=True)
         lock = json.loads((PROJECT/'environment.lock').read_text())
         hardware = json.loads((PROJECT/'experiments/configs/vortex.json').read_text())
         revision = subprocess.check_output(['git', '-C', str(PROJECT), 'rev-parse', 'HEAD'], text=True).strip()
-        record = dict(run_id=run_id, phase=self.phase, workload=function.__name__,
+        record = dict(run_id=run_id, phase=phase, workload=function.__name__,
                       implementation=self.implementation, options=self.options, status='NOT_RUN', grid=grid,
                       signature=signature, constants=constants, seed=seed,
                       simulator='simx_timed', vortex_commit=lock['vortex']['commit'],
@@ -75,6 +76,11 @@ class EndToEnd(unittest.TestCase):
                        compare(output, expected, atol=0.0001, rtol=0.0001))
             record['correctness'] = metrics
             record['status'] = 'PASS' if metrics['passed'] else 'FAIL'
+            if not metrics['passed']:
+                failure = logs/'failure.npz'
+                arrays = {f'arg{i}': value for i, value in enumerate(args) if isinstance(value, np.ndarray)}
+                np.savez_compressed(failure, expected=expected, actual=output, **arrays)
+                record['artifacts']['failure'] = str(failure)
             self.assertTrue(metrics['passed'], metrics)
             self.assertGreater(record['performance']['device_cycles'], 0)
             if compiled.metadata.wgmma_call_sites:
