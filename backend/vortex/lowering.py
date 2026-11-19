@@ -65,6 +65,7 @@ class Value:
     layout: str = 'row_major'
     buffer: object = None
     pointwise: object = None
+    global_load: object = None
 
     def at(self, indices):
         expression = self.expression(tuple(indices))
@@ -87,7 +88,11 @@ def split_top(text, delimiter=','):
 class Lowerer:
     def __init__(self, text, num_warps=4, enable_wgmma=False, enable_dxa=False,
                  reuse_local_buffers=False, enable_fast_math=False, pack_dot_b=False,
-                 num_stages=1, direct_b_views=False, relax_readonly_sync=False, wgmma_nrc=8):
+                 num_stages=1, direct_b_views=False, relax_readonly_sync=False, wgmma_nrc=8,
+                 promote_launch_args=False, direct_dot_a=False, reuse_pointwise_state=False,
+                 repack_kmajor_b=False, inline_fp16_casts=False, specialize_exp_range=False,
+                 stream_outer_a=False, pipeline_first_load_only=False, paired_b_loads=False,
+                 direct_b_loads=False, paired_fp16_loads=False):
         self.text = text
         self.num_warps = num_warps
         self.values = {}
@@ -114,6 +119,32 @@ class Lowerer:
         self.relax_readonly_sync = relax_readonly_sync
         self.wgmma_nrc = wgmma_nrc
         self.wgmma_formats = []
+        self.promote_launch_args = promote_launch_args
+        self.launch_ids = {}
+        self.direct_dot_a = direct_dot_a
+        self.direct_a_sites = 0
+        self.direct_a_full_sites = 0
+        self.readonly_loops = []
+        self.reuse_pointwise_state = reuse_pointwise_state
+        self.cached_pointwise_values = 0
+        self.reused_pointwise_buffers = 0
+        self.elided_loop_yields = 0
+        self.repacked_b_tiles = 0
+        self.enable_b_repack = repack_kmajor_b
+        self.inline_fp16_casts = inline_fp16_casts
+        self.inline_fp16_sites = 0
+        self.specialize_exp_range = specialize_exp_range
+        self.specialized_exp_sites = 0
+        self.stream_outer_a = stream_outer_a
+        self.pipeline_first_load_only = pipeline_first_load_only
+        self.outer_a_region_safe = False
+        self.streamed_outer_a_sites = 0
+        self.paired_b_loads = paired_b_loads
+        self.paired_b_sites = 0
+        self.direct_b_loads = direct_b_loads
+        self.direct_b_load_sites = 0
+        self.paired_fp16_loads = paired_fp16_loads
+        self.paired_fp16_sites = 0
 
     @staticmethod
     def symbol(name):
@@ -172,17 +203,57 @@ class Lowerer:
                          typed=True, buffer=block)
         return self.allocate(name, c.type)
 
-    def materialize(self, name, ty, expression):
+    def materialize(self, name, ty, expression, unroll_copy=False):
         if not ty.shape:
             symbol = self.symbol(name)
             self.emit(f'{ty.ctype} {symbol} = {expression(())};')
             return Value(ty, lambda indices: symbol, typed=True)
         value = self.allocate(name, ty)
         coords = self.coordinates('i', ty.shape)
+        if self.promote_launch_args and unroll_copy and math.prod(ty.shape) >= 16*self.num_warps:
+            self.emit('#pragma clang loop unroll_count(4)')
         self.emit(f'for (uint32_t i=tid; i<{math.prod(ty.shape)}; i+=nt) {{')
         self.emit(f'  {value.at(coords)} = {expression(coords)};')
         self.emit('}')
         self.emit('__syncthreads();')
+        return value
+
+    def paired_load(self, name, ty, args, expression, layout='row_major'):
+        if (not self.paired_fp16_loads or ty.element != 'f16' or len(ty.shape) != 2
+                or ty.shape[1] % 2):
+            return None
+        guard = self.global_a_full_predicate(Value(ty, expression, global_load=tuple(args)))
+        if guard is None:
+            return None
+        value = self.allocate(name, ty)
+        symbol = self.symbol(name)
+        if layout == 'k_major':
+            value.expression = lambda indices: f'{symbol}[{self.flat_index(indices[::-1], ty.shape[::-1])}]'
+            value.layout = layout
+        first = self.coordinates('2*i', ty.shape)
+        second = first[:-1]+(f'({first[-1]}+1)',)
+        self.emit(f'if ({guard}) {{')
+        self.emit('#pragma clang loop unroll_count(4)')
+        self.emit(f'for (uint32_t i=tid; i<{math.prod(ty.shape)//2}; i+=nt) {{')
+        self.emit('  uint32_t bits;')
+        self.emit(f'  __builtin_memcpy(&bits,__builtin_assume_aligned({args[0].at(first)},4),4);')
+        if layout == 'row_major':
+            self.emit(f'  __builtin_memcpy(__builtin_assume_aligned(&{symbol}[2*i],4),&bits,4);')
+        else:
+            self.emit('  uint16_t lo=uint16_t(bits), hi=uint16_t(bits>>16);')
+            self.emit(f'  __builtin_memcpy(&{value.at(first)},&lo,2);')
+            self.emit(f'  __builtin_memcpy(&{value.at(second)},&hi,2);')
+        self.emit('}')
+        self.emit('} else {')
+        if self.promote_launch_args:
+            self.emit('#pragma clang loop unroll_count(4)')
+        self.emit(f'for (uint32_t i=tid; i<{math.prod(ty.shape)}; i+=nt) {{')
+        indices = self.coordinates('i', ty.shape)
+        self.emit(f'  {value.at(indices)} = {expression(indices)};')
+        self.emit('}')
+        self.emit('}')
+        self.emit('__syncthreads();')
+        self.paired_fp16_sites += 1
         return value
 
     @staticmethod
@@ -201,6 +272,36 @@ class Lowerer:
             return f'half_bits(0x{value[3:]}u)'
         return value+'f' if ty.element == 'f32' and ('.' in value or 'e' in value.lower()) else value
 
+    def cache_row_value(self, name, value, operands, args):
+        ty = value.type
+        if (not self.reuse_pointwise_state or ty.element != 'f32' or len(ty.shape) != 1
+                or len(self.uses.get(name, [])) < 2):
+            return value
+        destination = None
+        if self.reuse_local_buffers:
+            for operand, arg in zip(operands, args):
+                block = arg.buffer
+                if (arg.typed and arg.type == ty and block is not None
+                        and block.type == ty and not block.carry and not block.free
+                        and block.depth == self.loop_depth and len(self.uses.get(operand, [])) == 1):
+                    destination = arg
+                    self.reused_pointwise_buffers += 1
+                    break
+        if destination is None:
+            size = math.prod(ty.shape)*ty.size
+            reusable = self.reuse_local_buffers and any(
+                block.free and math.prod(block.type.shape)*block.type.size == size for block in self.buffers)
+            if not reusable and (self.local_bytes+15)//16*16+size > 16384:
+                return value
+            destination = self.allocate(name, ty)
+        coords = self.coordinates('i', ty.shape)
+        self.emit(f'for (uint32_t i=tid; i<{math.prod(ty.shape)}; i+=nt) {{')
+        self.emit(f'  {destination.at(coords)} = {value.at(coords)};')
+        self.emit('}')
+        self.emit('__syncthreads();')
+        self.cached_pointwise_values += 1
+        return destination
+
     def operation(self, text):
         name = None
         if text.startswith('%'):
@@ -216,7 +317,8 @@ class Lowerer:
         elif opcode in {'tt.get_program_id', 'tt.get_num_programs'}:
             axis = re.search(r'tt.get_(?:program_id|num_programs) ([xyz])', text)[1]
             source = 'blockIdx' if opcode == 'tt.get_program_id' else 'gridDim'
-            result = Value(Type('i32'), lambda indices, a=axis, s=source: f'uint32_t({s}.{a})')
+            expression = self.launch_ids.get((source, axis), f'uint32_t({source}.{axis})')
+            result = Value(Type('i32'), lambda indices, e=expression: e)
         elif opcode == 'tt.make_range':
             start = int(re.search(r'start = (-?\d+)', text)[1])
             ty = Type.parse(text.rsplit(' : ', 1)[1])
@@ -245,23 +347,74 @@ class Lowerer:
         elif opcode == 'tt.load':
             pointer = args[0]
             ty = Type(pointer.type.pointee, pointer.type.shape)
-            result = self.dxa_load(name, ty, args) if self.enable_dxa else None
+            outer_a = (self.stream_outer_a and self.outer_a_region_safe and self.loop_depth == 0
+                       and self.enable_wgmma and ty.element == 'f16' and len(ty.shape) == 2
+                       and self.uses.get(name) == [('tt.dot', 0)])
+            expression = lambda indices: (
+                f'({args[1].at(indices)} ? *({pointer.at(indices)}) : {args[2].at(indices) if len(args)>2 else "0"})'
+                if len(args)>1 else f'*({pointer.at(indices)})')
+            if outer_a:
+                result = Value(ty, expression, global_load=tuple(args))
+                self.streamed_outer_a_sites += 1
+            else:
+                result = self.dxa_load(name, ty, args) if self.enable_dxa else None
             if result is None:
-                expression = lambda indices: (
-                    f'({args[1].at(indices)} ? *({pointer.at(indices)}) : {args[2].at(indices) if len(args)>2 else "0"})'
-                    if len(args)>1 else f'*({pointer.at(indices)})')
-                if (self.pack_dot_b and self.enable_wgmma and ty.element == 'f16'
+                if (self.direct_dot_a and self.enable_wgmma and not self.enable_dxa
+                        and ty.element == 'f16' and len(ty.shape) == 2
+                        and self.readonly_loops and self.readonly_loops[-1]
+                        and self.uses.get(name) == [('tt.dot', 0)]):
+                    result = Value(ty, expression, global_load=tuple(args))
+                elif (self.direct_b_loads and self.enable_wgmma and ty.element == 'f16'
+                      and len(ty.shape) == 2 and ty.shape[1] > 8 and ty.shape[1] % 8 == 0
+                      and self.uses.get(name) == [('tt.dot', 1)]):
+                    result = self.paired_load(name, ty, args, expression, layout='k_major')
+                    if result is None:
+                        result = self.allocate(name, ty)
+                        symbol = self.symbol(name)
+                        result.expression = lambda indices: f'{symbol}[{self.flat_index(indices[::-1], ty.shape[::-1])}]'
+                        result.layout = 'k_major'
+                        if self.promote_launch_args:
+                            self.emit('#pragma clang loop unroll_count(4)')
+                        self.emit(f'for (uint32_t i=tid; i<{math.prod(ty.shape)}; i+=nt) {{')
+                        indices = self.coordinates('i', ty.shape)
+                        self.emit(f'  {result.at(indices)} = {expression(indices)};')
+                        self.emit('}')
+                        self.emit('__syncthreads();')
+                    self.direct_b_load_sites += 1
+                elif (self.pack_dot_b and self.enable_wgmma and ty.element == 'f16'
                         and len(ty.shape) == 2 and ty.shape[1] == 8
                         and self.uses.get(name) == [('tt.dot', 1)]):
                     result = self.allocate(name, ty)
                     symbol = self.symbol(name)
+                    pair_guard = (self.global_a_full_predicate(Value(ty, expression, global_load=tuple(args)))
+                                  if self.paired_b_loads else None)
+                    if pair_guard:
+                        self.paired_b_sites += 1
+                        self.emit(f'if ({pair_guard}) {{')
+                        self.emit('#pragma clang loop unroll_count(4)')
+                        self.emit(f'for (uint32_t i=tid; i<{math.prod(ty.shape)//2}; i+=nt) {{')
+                        address = pointer.at(('(i/4)', '(2*(i%4))'))
+                        # memcpy gives the integer read no incompatible pointer alias type.
+                        self.emit('  uint32_t bits;')
+                        self.emit(f'  __builtin_memcpy(&bits,__builtin_assume_aligned({address},4),4);')
+                        self.emit(f'  auto raw = reinterpret_cast<uint16_t*>({symbol});')
+                        self.emit('  raw[PackedTcu::b_blockmajor_idx(i/4,2*(i%4))] = uint16_t(bits);')
+                        self.emit('  raw[PackedTcu::b_blockmajor_idx(i/4,2*(i%4)+1)] = uint16_t(bits>>16);')
+                        self.emit('}')
+                        self.emit('} else {')
+                    if self.promote_launch_args and math.prod(ty.shape) >= 16*self.num_warps:
+                        self.emit('#pragma clang loop unroll_count(4)')
                     self.emit(f'for (uint32_t i=tid; i<{math.prod(ty.shape)}; i+=nt) {{')
                     self.emit(f'  {symbol}[PackedTcu::b_blockmajor_idx(i/8,i%8)] = {expression(self.coordinates("i",ty.shape))};')
                     self.emit('}')
+                    if pair_guard:
+                        self.emit('}')
                     self.emit('__syncthreads();')
                     result.layout = 'block_major'
                 else:
-                    result = self.materialize(name, ty, expression)
+                    result = self.paired_load(name, ty, args, expression)
+                    if result is None:
+                        result = self.materialize(name, ty, expression, unroll_copy=True)
         elif opcode == 'tt.store':
             pointer, data = args[:2]
             coords = self.coordinates('i', pointer.type.shape)
@@ -291,7 +444,10 @@ class Lowerer:
                 result = Value(Type('i1', args[0].type.shape), lambda indices: f'({args[0].at(indices)} {symbol} {args[1].at(indices)})')
         elif opcode in {'arith.extsi', 'arith.extui', 'arith.trunci', 'arith.sitofp', 'arith.uitofp', 'arith.fptosi', 'arith.extf', 'arith.truncf', 'arith.index_cast'}:
             ty = Type.parse(text.rsplit(' to ', 1)[1])
-            if opcode in {'arith.extui', 'arith.uitofp'}:
+            if self.inline_fp16_casts and opcode == 'arith.truncf' and ty.element == 'f16' and args[0].type.element == 'f32':
+                result = Value(ty, lambda indices: f'vortex_half_rne({args[0].at(indices)})')
+                self.inline_fp16_sites += 1
+            elif opcode in {'arith.extui', 'arith.uitofp'}:
                 unsigned = f'uint{args[0].type.size*8}_t'
                 result = Value(ty, lambda indices: f'static_cast<{ty.ctype}>({unsigned}({args[0].at(indices)}))')
             else:
@@ -302,6 +458,8 @@ class Lowerer:
             function = 'fmaxf' if opcode == 'arith.maxnumf' else 'fminf'
             result = Value(args[0].type, lambda indices:
                            f'{function}({args[0].at(indices)},{args[1].at(indices)})')
+            if opcode == 'arith.maxnumf':
+                result = self.cache_row_value(name, result, operands, args)
         elif opcode in {'arith.minsi', 'arith.maxsi'}:
             relation = '<' if opcode == 'arith.minsi' else '>'
             result = Value(args[0].type, lambda indices:
@@ -309,6 +467,9 @@ class Lowerer:
         elif opcode in {'math.exp', 'math.exp2'}:
             function = 'expf' if opcode == 'math.exp' else 'exp2f'
             if opcode == 'math.exp' and self.enable_fast_math: function = 'vortex_exp'
+            if opcode == 'math.exp' and self.enable_fast_math and self.specialize_exp_range:
+                function = 'vortex_exp_nonpositive'
+                self.specialized_exp_sites += 1
             # libm is expensive on RV32; consumers must share each exponential.
             result = self.materialize(name, args[0].type,
                                       lambda indices: f'{function}({args[0].at(indices)})')
@@ -318,7 +479,7 @@ class Lowerer:
             k2, n = b.type.shape
             if k != k2: raise ValueError('dot K dimensions disagree')
             if self.enable_wgmma:
-                result = self.tensor_dot(name, a, b, c)
+                result = self.tensor_dot(name, a, b, c, self.uses.get(operands[1]) == [('tt.dot', 1)])
             else:
                 result = self.dot_result(name, c)
                 self.emit(f'for (uint32_t i=tid; i<{m*n}; i+=nt) {{')
@@ -414,7 +575,7 @@ class Lowerer:
             if k_major:
                 return self.flat_index(indices[::-1], ty.shape[::-1])
             return self.flat_index(indices, ty.shape)
-        if self.pipeline is not None:
+        if self.pipeline is not None and (not self.pipeline_first_load_only or not self.pipeline['loads']):
             # A pending next-iteration DMA must never share storage with current
             # intermediates, even when the current dot was its final SSA use.
             backing = self.allocate(name, Type(ty.element, (2, *ty.shape)))
@@ -435,7 +596,8 @@ class Lowerer:
             value.expression = lambda indices: f'{symbol}[{local_index(indices)}]'
         value.layout = descriptor['layout']
         self.emit('{')
-        self.emit('vortex::barrier ready(1);')
+        barrier_id = 2 if self.pipeline is not None and self.pipeline_first_load_only else 1
+        self.emit(f'vortex::barrier ready({barrier_id});')
         self.emit('if (get_sub_group_id()==0) {')
         self.emit('  ready.expect_tx(1);')
         self.emit(f'  vx_dxa_issue_2d_wg({slot},ready.id(),&{value.at(("0", "0"))},{column_cpp},{row_cpp});')
@@ -444,14 +606,106 @@ class Lowerer:
         self.emit('}')
         return value
 
-    def tensor_dot(self, name, a, b, c):
+    def global_a_full_predicate(self, a):
+        pointer, *rest = a.global_load
+        if not rest or pointer.pattern is None or rest[0].pattern is None:
+            return None
+        try:
+            coords = Poly.variable('r'), Poly.variable('c')
+            proof = rectangular(pointer.pattern(coords), rest[0].pattern(coords))
+            origins = [proof['row_origin'], proof['column_origin']]
+            # Widen only linear nonnegative origins; keep wrapped indices on the fallback.
+            for origin in origins:
+                if (sum(origin.terms.values()) > 0x7fffffff
+                        or any(v < 0 or len(term) > 1
+                               or any(atom not in self.nonnegative_symbols for atom in term)
+                               for term, v in origin.terms.items())):
+                    return None
+            def wide(poly):
+                terms = ['*'.join([f'{v}ull']+[f'uint64_t({self.uniform_symbols[a]})' for a in term])
+                         for term, v in sorted(poly.terms.items())]
+                return '('+('+'.join(terms) or '0ull')+')'
+            def extent(spec):
+                return str(spec['constant']) if 'constant' in spec else self.uniform_symbols[f'a{spec["argument"]}']
+            height, width = extent(proof['height']), extent(proof['width'])
+            m, k = a.type.shape
+            base = pointer.at(('0', '0'))
+            return (f'(int64_t({height})>=0 && int64_t({width})>=0 && '
+                    f'{wide(origins[0])}+{m}ull<=2147483647ull && '
+                    f'{wide(origins[1])}+{k}ull<=2147483647ull && '
+                    f'{wide(origins[0])}+{m}ull<=uint64_t({height}) && '
+                    f'{wide(origins[1])}+{k}ull<=uint64_t({width}) && '
+                    f'(uint64_t({width})&1ull)==0 && (uintptr_t({base})&3u)==0)')
+        except (ValueError, TypeError, KeyError, AttributeError):
+            return None
+
+    def global_a_fragment(self, a, unmasked=False):
+        pointer, *rest = a.global_load
+        mask = rest[0] if rest else None
+        contiguous = False
+        try:
+            address = pointer.pattern((Poly.variable('r'), Poly.variable('c')))
+            contiguous = isinstance(address, Address) and address.offset.coefficient('c') == Poly.constant(1)
+        except (ValueError, TypeError, KeyError, AttributeError):
+            pass
+        row = '(mi+warp*4+(r/Tcu::a_reg_k_steps)*Tcu::tcM+lane/Tcu::tcK)'
+        col = '(ki+(r%Tcu::a_reg_k_steps)*Tcu::tcK*Tcu::i_ratio+(lane%Tcu::tcK)*Tcu::i_ratio)'
+        first, second = (row, col), (row, f'({col}+1)')
+        packed = f'float_bits(uint32_t(half_word({a.at(first)})) | (uint32_t(half_word({a.at(second)}))<<16))'
+        self.emit('static_assert(Tcu::i_ratio==2, "direct A requires FP16 packing");')
+        self.emit('#pragma unroll')
+        self.emit('for (uint32_t r=0; r<Tcu::fragment_a::NR; ++r) {')
+        if unmasked:
+            self.emit(f'  fragment.data[r] = *reinterpret_cast<const float*>({pointer.at(first)});')
+        elif contiguous:
+            predicate = f'({mask.at(first)}) && ({mask.at(second)})' if mask else 'true'
+            address = pointer.at(first)
+            # Short-circuit the masks before forming a possibly invalid pointer.
+            self.emit(f'  if ({predicate} && ((uintptr_t({address})&3u)==0))')
+            self.emit(f'    fragment.data[r] = *reinterpret_cast<const float*>({address});')
+            self.emit(f'  else fragment.data[r] = {packed};')
+        else:
+            self.emit(f'  fragment.data[r] = {packed};')
+        self.emit('}')
+
+    def tensor_k_loop(self, a, b, k, nrc, direct_b, unmasked_a=False):
+        self.emit(f'for (uint32_t ki=0; ki<{k}; ki+=8) {{')
+        if not direct_b:
+            self.emit(f'for (uint32_t j=tid; j<{8*nrc}; j+=nt) {{')
+            self.emit(f'  bp[Tcu::b_blockmajor_idx(j/{nrc},j%{nrc})] = *reinterpret_cast<const uint16_t*>(&{b.at((f"(ki+j/{nrc})", f"(ni+j%{nrc})"))});')
+            self.emit('}')
+            self.emit('__syncthreads();')
+        self.emit('Tcu::fragment_a fragment;')
+        if a.global_load is not None:
+            self.global_a_fragment(a, unmasked_a)
+        else:
+            self.emit(f'Tcu::load_matrix_sync(fragment, &{a.at(("(mi+warp*4)", "ki"))}, {k});')
+        if b.layout == 'k_major':
+            self.emit(f'auto descriptor = vortex::tensor::vx_make_smem_desc(&{b.at(("ki", "ni"))},{k*2});')
+        else:
+            self.emit('auto descriptor = vortex::tensor::vx_make_smem_desc('+('bp+ki*8' if direct_b else 'bp')+',0);')
+        self.emit('Tcu::wgmma_sync(accumulator,fragment,descriptor,accumulator);')
+        # The pinned K-major refill key omits the live descriptor address.
+        if not (self.relax_readonly_sync and b.layout == 'block_major' and direct_b):
+            self.emit('__syncthreads();')
+        self.emit('}')
+
+    def repack_kmajor_b(self, b, k):
+        base = b.at(('0', '0'))
+        self.emit(f'vortex_pack_b<Tcu,{k},{self.num_warps}>(&{base},tid);')
+        self.repacked_b_tiles += 1
+        return Value(b.type, lambda indices: f'(&{base})[Tcu::b_blockmajor_idx({indices[0]},{indices[1]})]',
+                     typed=True, layout='block_major', buffer=b.buffer)
+
+    def tensor_dot(self, name, a, b, c, b_single_use=False):
         m, k = a.type.shape
         _, n = b.type.shape
         if (self.num_warps != 4 or m % 16 or n % 8 or k % 8
                 or a.type.element != 'f16' or b.type.element != 'f16' or c.type.element != 'f32'):
             raise NotImplementedError('WGMMA requires four warps, FP16/FP32 and M%16=N%8=K%8=0')
         temporaries = []
-        if not a.typed:
+        direct_a = a.global_load is not None
+        if not a.typed and not direct_a:
             a = self.materialize(name+'_a', a.type, a.at)
             temporaries.append(a)
         if not b.typed:
@@ -465,10 +719,21 @@ class Lowerer:
         self.wgmma_formats.append(dict(nrc=nrc, uops_per_warp_instruction=2*nrc))
         self.emit('{')
         self.emit(f'using Tcu = vortex::tensor::wgmma_context<4, vortex::tensor::fp16, vortex::tensor::fp32, false, {nrc}>;')
+        if (self.enable_b_repack and b_single_use and b.layout == 'k_major'
+                and n == 8 and 8 <= k <= 128 and k & (k-1) == 0
+                and b.buffer is not None and not b.buffer.carry and not b.buffer.free
+                and b.buffer.depth == self.loop_depth):
+            b = self.repack_kmajor_b(b, k)
         row, col = '(mi+warp*4+lane/2+(r%2)*2)', '(ni+lane%2+(r/2)*2)'
         initial = c.at((row, col))
+        full_a = self.global_a_full_predicate(a) if direct_a else None
+        if direct_a:
+            self.direct_a_sites += 1
+        if full_a:
+            self.emit(f'const bool full_a = {full_a};')
+            self.direct_a_full_sites += 1
         self.emit('const uint32_t warp=tid/4;')
-        if 'lane' in initial: self.emit('const uint32_t lane=vx_thread_id();')
+        if 'lane' in initial or direct_a: self.emit('const uint32_t lane=vx_thread_id();')
         if b.layout != 'k_major':
             self.emit(f'auto bp = reinterpret_cast<uint16_t*>(&{staging.at(("0", "0"))});')
         self.emit(f'for (uint32_t mi=0; mi<{m}; mi+=16) {{')
@@ -478,24 +743,13 @@ class Lowerer:
         self.emit(f'for (uint32_t r=0; r<{nrc}; ++r) {{')
         self.emit(f'  accumulator.data[r] = {initial};')
         self.emit('}')
-        self.emit(f'for (uint32_t ki=0; ki<{k}; ki+=8) {{')
-        if not direct_b:
-            self.emit(f'for (uint32_t j=tid; j<{8*nrc}; j+=nt) {{')
-            self.emit(f'  bp[Tcu::b_blockmajor_idx(j/{nrc},j%{nrc})] = *reinterpret_cast<const uint16_t*>(&{b.at((f"(ki+j/{nrc})", f"(ni+j%{nrc})"))});')
+        if full_a:
+            self.emit('if (full_a) {')
+            self.tensor_k_loop(a, b, k, nrc, direct_b, unmasked_a=True)
+            self.emit('} else {')
+        self.tensor_k_loop(a, b, k, nrc, direct_b)
+        if full_a:
             self.emit('}')
-            self.emit('__syncthreads();')
-        self.emit('Tcu::fragment_a fragment;')
-        self.emit(f'Tcu::load_matrix_sync(fragment, &{a.at(("(mi+warp*4)", "ki"))}, {k});')
-        if b.layout == 'k_major':
-            self.emit(f'auto descriptor = vortex::tensor::vx_make_smem_desc(&{b.at(("ki", "ni"))},{k*2});')
-        else:
-            self.emit('auto descriptor = vortex::tensor::vx_make_smem_desc('+('bp+ki*8' if direct_b else 'bp')+',0);')
-        self.emit('Tcu::wgmma_sync(accumulator,fragment,descriptor,accumulator);')
-        # The pinned K-major TCU refill key omits the live descriptor address.
-        # Keep warps aligned across descriptor changes on that path.
-        if not (self.relax_readonly_sync and b.layout == 'block_major' and direct_b):
-            self.emit('__syncthreads();')
-        self.emit('}')
         self.emit(f'Tcu::store_matrix_sync(&{result.at(("(mi+warp*4)", "ni"))},accumulator,{n});')
         self.emit('}}')
         self.emit('}')
@@ -555,6 +809,7 @@ class Lowerer:
         if not body[-1].startswith('scf.yield'):
             raise ValueError('expected loop yield terminator')
         self.loop_depth += 1
+        self.readonly_loops.append(not any('tt.store ' in line or 'scf.for ' in line for line in body))
         self.lower_block(body[:-1])
         yielded = re.findall(r'%[A-Za-z0-9_]+(?:#\d+)?', body[-1])
         if len(yielded) != len(carried): raise ValueError('loop yield arity mismatch')
@@ -563,12 +818,20 @@ class Lowerer:
             value = self.values[operand]
             if self.reuse_local_buffers and value.buffer is not None and value.buffer is carried[i].buffer:
                 temporaries.append(value)
+            elif (self.reuse_pointwise_state and value.typed and value.buffer is not None
+                  and value.type == carried[i].type and not value.buffer.carry and not value.buffer.free
+                  and value.buffer.depth == self.loop_depth
+                  and all(value.buffer is not item.buffer for item in carried)):
+                # Another carry may still be read by a later yield: keep those snapshots.
+                temporaries.append(value)
+                self.elided_loop_yields += 1
             else:
                 temporaries.append(self.materialize(result_name+f'_yield{i}', value.type, value.at))
         for destination, source in zip(carried, temporaries):
             if destination.buffer is None or destination.buffer is not source.buffer:
                 self.copy_value(destination, source)
         self.loop_depth -= 1
+        self.readonly_loops.pop()
         if self.pipeline is not None and self.pipeline['loads']:
             if not self.relax_readonly_sync or self.lines[-1] != '  __syncthreads();':
                 self.emit('__syncthreads();')
@@ -580,6 +843,8 @@ class Lowerer:
             self.lines[start:start] = ['  '+line for line in prologue]
             self.pipelined_loops.append(dict(stages=2, slots=[load['slot'] for load in context['loads']],
                                              loop=induction_symbol))
+            if self.pipeline_first_load_only:
+                self.pipelined_loops[-1].update(prefetch_barrier=1, serial_barrier=2)
             for load in context['loads']:
                 load['buffer'].carry, load['buffer'].free = False, True
         self.pipeline = previous_pipeline
@@ -676,6 +941,22 @@ class Lowerer:
             text = text[:match.start()]+text[end:]
         return text
 
+    @staticmethod
+    def terminal_store_epilogue(lines):
+        depth, stores_started = 0, False
+        for line in lines:
+            operation = line.split(' = ', 1)[-1] if line.startswith('%') else line
+            opcode = operation.split(' ', 1)[0]
+            if opcode == 'tt.store':
+                if depth != 0:
+                    return False
+                stores_started = True
+            elif stores_started and opcode in {'tt.load', 'tt.dot', 'scf.for'}:
+                return False
+            depth += line.count('{')-line.count('}')
+        # No write may occur between the original outer load and its final use.
+        return depth == 0
+
     def lower(self):
         # The version-pinned printer emits single-line locations and operations.
         text = '\n'.join(line for line in self.text.splitlines() if not line.lstrip().startswith('#loc'))
@@ -695,16 +976,34 @@ class Lowerer:
             field_type = 'uint64_t' if ty.pointer else ty.ctype
             fields.append(f'  {field_type} a{i};')
             expression = f'reinterpret_cast<{ty.ctype}>(uintptr_t(arg->a{i}))' if ty.pointer else f'arg->a{i}'
+            if self.promote_launch_args:
+                # Launch fields are private values; their pointees remain mutable.
+                uniform = '__UNIFORM__ ' if ty.pointer or ty.element.startswith('i') else ''
+                self.emit(f'[[maybe_unused]] const auto {uniform}launch_a{i} = {expression};')
+                expression = f'launch_a{i}'
             self.values[name.strip()] = Value(ty, lambda indices, e=expression: e)
             if ty.pointer:
                 self.values[name.strip()].pattern = lambda indices, n=i: Address(n, Poly.constant(0))
             elif ty.element.startswith('i'):
                 self.values[name.strip()].pattern = lambda indices, n=i: Poly.variable(f'a{n}')
-                self.uniform_symbols[f'a{i}'] = f'arg->a{i}'
+                self.uniform_symbols[f'a{i}'] = expression
             abi.append(dict(type=type_text, offset=offset, bytes=size, pointer=ty.pointer))
             offset += size
-        self.emit('const uint32_t tid = threadIdx.x, nt = blockDim.x;')
-        self.emit('auto smem = reinterpret_cast<uint8_t*>(__local_mem());')
+        if self.promote_launch_args:
+            for kind, axis in sorted(set(re.findall(r'tt.get_(program_id|num_programs) ([xyz])', text[match.end():]))):
+                source = 'blockIdx' if kind == 'program_id' else 'gridDim'
+                symbol = f'launch_{source}_{axis}'
+                self.emit(f'[[maybe_unused]] const uint32_t __UNIFORM__ {symbol} = {source}.{axis};')
+                self.launch_ids[source, axis] = symbol
+                if kind == 'program_id':
+                    self.uniform_symbols['p'+axis] = symbol
+        if self.promote_launch_args:
+            # The launch ABI sets blockDim.x to this compiled thread count.
+            self.emit(f'const uint32_t tid = threadIdx.x; constexpr uint32_t nt = {4*self.num_warps};')
+            self.emit('__builtin_assume(tid < nt);')
+        else:
+            self.emit('const uint32_t tid = threadIdx.x, nt = blockDim.x;')
+        self.emit('[[maybe_unused]] auto smem = reinterpret_cast<uint8_t*>(__local_mem());')
         body_lines = []
         depth = 1
         for line in text[match.end():].splitlines():
@@ -719,6 +1018,8 @@ class Lowerer:
             opcode = operation.split(' ', 1)[0]
             for index, operand in enumerate(re.findall(r'%[A-Za-z0-9_]+(?:#\d+)?', operation)):
                 self.uses.setdefault(operand, []).append((opcode, index))
+        if self.stream_outer_a:
+            self.outer_a_region_safe = self.terminal_store_epilogue(body_lines)
         self.lower_block(body_lines)
         if not self.lines[-1].strip().startswith('return'):
             raise ValueError('unterminated TTIR function')
@@ -729,6 +1030,20 @@ class Lowerer:
                              wgmma_call_sites=self.tensor_call_sites,
                              wgmma_uops_per_warp_instruction=(16 if all(f['nrc'] == 8 for f in self.wgmma_formats) else None),
                              wgmma_formats=self.wgmma_formats,
+                             promote_launch_args=self.promote_launch_args,
+                             direct_a_sites=self.direct_a_sites,
+                             direct_a_full_sites=self.direct_a_full_sites,
+                             cached_pointwise_values=self.cached_pointwise_values,
+                             reused_pointwise_buffers=self.reused_pointwise_buffers,
+                             elided_loop_yields=self.elided_loop_yields,
+                             repacked_b_tiles=self.repacked_b_tiles,
+                             inline_fp16_sites=self.inline_fp16_sites,
+                             specialized_exp_sites=self.specialized_exp_sites,
+                             streamed_outer_a_sites=self.streamed_outer_a_sites,
+                             outer_a_region_safe=self.outer_a_region_safe,
+                             paired_b_sites=self.paired_b_sites,
+                             direct_b_load_sites=self.direct_b_load_sites,
+                             paired_fp16_sites=self.paired_fp16_sites,
                              pipelined_loops=self.pipelined_loops,
                              dxa_descriptors=self.dxa_descriptors, dxa_decisions=self.dxa_decisions)
         helpers = '''#include <vx_spawn2.h>
@@ -737,15 +1052,19 @@ class Lowerer:
 #include <math.h>
 '''
         if self.tensor_call_sites: helpers += '#include <vx_tensor.h>\n'
+        if self.repacked_b_tiles: helpers += '#include \"b_pack.h\"\n'
+        if self.inline_fp16_sites: helpers += '#include "fp16_round.h"\n'
         if self.pack_dot_b and self.tensor_call_sites:
             helpers += 'using PackedTcu = vortex::tensor::wgmma_context<4, vortex::tensor::fp16, vortex::tensor::fp32, false, 8>;\n'
         if self.dxa_descriptors: helpers += '#include <vx_dxa.h>\n#include <vx_barrier.h>\n'
         body = '\n'.join(self.lines)
-        if 'vortex_exp(' in body: helpers += '#include "fp32_math.h"\n'
+        if 'vortex_exp' in body: helpers += '#include "fp32_math.h"\n'
         if 'float_bits(' in body:
             helpers += 'static inline float float_bits(uint32_t x) { union { uint32_t u; float f; } v; v.u=x; return v.f; }\n'
         if 'half_bits(' in body:
             helpers += 'static inline _Float16 half_bits(uint16_t x) { union { uint16_t u; _Float16 f; } v; v.u=x; return v.f; }\n'
+        if 'half_word(' in body:
+            helpers += 'static inline uint16_t half_word(_Float16 x) { union { uint16_t u; _Float16 f; } v; v.f=x; return v.u; }\n'
         header = 'struct KernelArgs {\n'+'\n'.join(fields)+'\n};\n'
         checks = f'static_assert(sizeof(KernelArgs)=={total}, "kernel argument ABI size");\n'
         checks += ''.join(f'static_assert(offsetof(KernelArgs,a{i})=={entry["offset"]}, "argument offset");\n' for i, entry in enumerate(abi))

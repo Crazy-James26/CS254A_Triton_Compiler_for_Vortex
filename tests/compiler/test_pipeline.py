@@ -52,6 +52,7 @@ class Pipeline(unittest.TestCase):
             ((m+15)//16, (n+7)//8), [a, b, output, m, n, k, steps],
             expected, output, seed=23, expected_probes=probes)
         self.assertEqual(len(record['metadata']['pipelined_loops']), 1)
+        return record
 
     def test_one_iteration(self): self.run_shape(16, 8, 64)
     def test_even_iterations(self): self.run_shape(32, 16, 256)

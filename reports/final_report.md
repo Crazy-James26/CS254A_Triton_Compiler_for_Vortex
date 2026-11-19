@@ -1,208 +1,174 @@
-# Triton Compiler for Vortex: Implementation and Evaluation
+# Triton Compiler for Vortex: final implementation and evaluation
 
 Jiahao Zhang and Qiangsheng Yin — CS254
 
-Evaluation snapshot: November 12, 2026 UTC. Source attachments and version pins
-are preserved; the selected-run manifest identifies the exact measured records.
+Evidence snapshot: 2026-11-13T03:52:18.617983+00:00. Provisional: False.
 
-## 1. Scope and main findings
+## Scope and outcome
 
-We built and executed a restricted Triton backend for Vortex 3.0. It compiles
-actual Python Triton kernels through canonical TTIR, generated cooperative SIMT
-C++, Vortex LLVM IR and RV32 assembly into device binaries. Supported operations
-include masked memory access, elementwise arithmetic, loop carries, FP32
-reductions and FP16-input/FP32-accumulator dot products. Tensor dots execute
-WGMMA; proven rectangular loads can use DXA with transaction barriers.
+The selected T1/T2/T3 matrix has 45/45 complete timed SimX runs with full CPU-output checks.
+It covers GEMM64/128/256/512/1024 and causal attention at S64/128/256/512/1024, D64/D128, B1/H8.
+2048 GEMM is outside this evaluation. Unfinished or interrupted runs never count as a numerical pass.
+The combined75-cell table retains 9 historical T0/native timeouts;
+these baseline timings remain unavailable. They are not relabelled as successful by proxy.
 
-The main result is a working compilation path with traceable correctness and
-performance evidence, rather than a complete general-purpose Triton port.
-Ten of sixteen primary T2 configurations completed numerical verification:
-GEMM 64–512 and causal attention S=64/128/256 at D=64/128. The remaining six
-configurations timed out and remain unverified. No CPU substitute or handwritten
-kernel is selected when a Triton case is measured.
+The compiler lowers a supported TTIR subset structurally to cooperative C++, then uses Vortex LLVM
+to produce RV32 IR/assembly/device binaries. It does not dispatch by GEMM or attention kernel name.
+Masked loads/stores, pointwise arithmetic, loops, reductions and FP16/FP32 dots are tested.
+Unsupported forms fail explicitly. This is a version-pinned text-TTIR backend prototype, not a
+complete native TritonGPU lowering or a demonstration of arbitrary-GPU portability.
 
-DXA reduces default 64³ GEMM from 640643 to 205457 cycles relative to WGMMA-only
-T1. The handwritten native kernel is still faster at 86043 cycles. A separately
-tuned BK=64/local-reuse variant reaches 100803 cycles, about 17% more than native.
-Streaming attention improves on the measured native unfused tensor baseline,
-with matched speedups of 1.26–2.12× on the completed pairs. These are simulated
-device-cycle results for one hardware configuration, not FPGA board measurements.
+## Hardware and baseline provenance
 
-## 2. Background and implementation
+All reported cycles use the same one-core RV32 Vortex model: four threads/warp,16 resident warps,
+issue width4,16KiB local memory, enabled WGMMA/TCU/DXA. This is the official multicast GEMM
+regression configuration selected in P0. Global defaults instead have four resident warps,
+issue width1 and disabled tensor/DMA extensions. RV32, warp width4 and16KiB are retained defaults.
 
-Triton expresses computation over statically shaped tiles; its original compiler
-work motivates separating the tile program from the target-specific mapping.
-This project implements a new restricted target for that programming model.
-See [Tillet, Kung and Cox, MAPL 2019](https://research.ibm.com/publications/triton-an-intermediate-language-and-compiler-for-tiled-neural-network-computations).
-Vortex provides an open RISC-V GPU platform for architecture research; this
-project uses the pinned 3.0 source and its current WGMMA/DXA interfaces, rather
-than attributing those interfaces to the original [MICRO 2021 Vortex paper](https://arxiv.org/abs/2110.10857).
+Naive/T0 is compiler-generated ordinary SIMT with tensor/DMA lowering disabled; it is a compiler
+ablation, not an independently tuned handwritten implementation. Native GEMM directly compiles
+the pinned official sgemm_tcu_wg_dxa_mcast/kernel.cpp with our common-input host driver.
+Native attention is our unfused transpose/QK/causal-softmax/PV implementation; both GEMMs reuse
+that upstream kernel. It materializes S×S intermediates and rounds normalized P to FP16.
+The fused compiler kernel rounds unnormalized block probabilities for PV. Attention speedups
+therefore include fusion, causal tile elimination and rounding-order differences, and do not
+establish superiority over the best equivalently fused handwritten kernel.
 
-Triton v3.3.1 is pinned at d654e0f2 and Vortex at 942e381a. Triton's bundled
-compiler uses LLVM 21, while the available Vortex toolchain is LLVM 20.1.8. We
-therefore use a file boundary between TTIR lowering and the Vortex compiler.
-The backend is a genuine Triton BaseBackend, but its target lowering parses the
-version-pinned TTIR text and generates C++; it does not implement a general
-TritonGPU dialect conversion. Unsupported operations fail explicitly. All used
-IR, assembly, ELF, command logs and vxbin stages are retained; TTGIR is not a
-stage in this implementation.
+See [compiler scope](compiler_scope.md) and [baseline hashes](../experiments/configs/native_artifacts.json).
 
-One Triton program maps to a CTA of four four-thread warps. Tensor elements are
-striped over threads. The ABI uses eight-byte pointer slots even on RV32, with
-generated size/offset assertions. The runtime uses the public v2 device, queue,
-buffer and kernel interfaces and accepts contiguous NumPy buffers. It supports
-explicit compile-and-launch calls. Standard kernel[grid] launch syntax, partial
-overlapping views and arbitrary Triton operators are outside the tested scope.
+## Five new rounds
 
-WGMMA uses row-major A, block-major B and FP32 accumulator fragments. ELF
-decoding verifies the FP16/FP32 instruction format. Dynamic TCU micro-op counts
-must match the hardware tile expansion; the measured counter counts 16 micro-ops
-per warp-level WGMMA instruction, not one macro instruction.
+| Round | Accepted mechanism | Measured cycle reduction | Checks / pairs |
+| --- | --- | ---: | ---: |
+| R6 | Launch values and copy loops | 34.90% | 18 / 8 |
+| R7 | Readonly direct A fragments | 44.23% | 21 / 8 |
+| R8 | Row state, exact casts and guarded exp | 25.15% | 40 / 8 |
+| R9 | Full-output T3 and first-load K pipeline | 31.11% | 30 / 8 |
+| R10 | Paired ordinary/packed B reads and direct B layout | GEMM31.45%; attention59.56% | 43 / 9 |
 
-DXA eligibility requires a proved rank-two FP16 rectangle, contiguous columns,
-consistent stride/extents, nonnegative origins and zero padding. A nonrectangular
-mask stays on LSU. Host descriptor programming follows the pinned generated ABI.
-The loader warp registers a transaction before issuing DXA; all CTA warps wait
-before consuming the local tile. Post-WGMMA barriers protect subsequent reuse.
-T2 is serial staging. T3 double buffering is not implemented.
+R6 preserves mutable/aliasing pointees while snapshotting launch values. R7 forms raw packed A
+fragments only in proved readonly regions, with rectangular full-tile and masked-tail paths.
+R8 reuses dead row state and stable non-carried loop yields. Its FP16 conversion preserves IEEE-RNE
+and the original device NaN payload policy; exp range specialization keeps the existing degree-eight
+FP32 approximation and operation order, with the original fallback outside[-87,0].
+R9 streams outer Q only when all writes form a terminal top-level epilogue. K prefetch uses two pinned
+banks/barrier1, serial V uses barrier2. Full BO128 removes duplicated QK/softmax work from BO64.
+R10 uses guarded paired FP16 reads, including direct K-major B placement, with scalar masked fallbacks.
+All65536 half bit patterns pass the paired-copy test. FP32-to-half tests cover245760 normal boundaries,
+8192 subnormal boundaries and2094 special values;34845 exp samples match original-device bits.
+These samples supplement the guarded arithmetic proof; they are not an exhaustive FP32 exp proof.
 
-## 3. Streaming attention and local resources
+Rejected attempts remain: early argument promotion missed its target; unguarded direct-A fragments
+regressed; three in-place B-packing designs regressed; the first R10 attention candidate improved
+only10.62% against its15% target. Thresholds were retained. Per-round controls, binary hashes,
+counter evidence, failures and accepted snapshots are linked from the goal queue.
 
-The fused causal kernel maintains an FP32 running maximum m, normalization sum
-l and output accumulator A. For each key block it computes m_new, rescales old
-state by alpha=exp(m-m_new), accumulates exp(scores-m_new), and updates A with
-the corresponding PV dot. The final output is A/l. This uses the tiled online
-normalization approach underlying [FlashAttention](https://arxiv.org/abs/2205.14135);
-we do not claim a new attention algorithm.
+## Final policies and method
 
-Inputs are BHSD FP16; scores, normalization and accumulation are FP32. The
-unnormalized block probabilities are converted to FP16 for PV. Native tensor
-attention instead converts normalized probabilities to FP16. Both are checked
-against the same independent reference, but the rounding locations differ.
-The kernel stages Q and V with DXA; transposed K uses LSU and software packing.
-It avoids allocating an S×S intermediate.
+| Workload | T1 | T2 | T3 |
+| --- | --- | --- | --- |
+| GEMM | BM16/BN8/BK64, direct A, paired packed B | Same tile, serial DXA | Same tile, two-stage A/B DXA |
+| Attention D64 | BN32/BO64/NRC16, direct Q/B and paired loads | BN32/BO64/NRC16, serial DXA | BN8/BO64/NRC8, K/V pipeline |
+| Attention D128 | BN16/BO128/NRC16, direct Q/B and paired loads | BN8/BO128/NRC16, serial DXA | BN8/BO128/NRC16, direct Q, K pipeline and serial V |
 
-Initially, 32-column output tiles kept local memory manageable but repeated QK
-and softmax across output tiles. The final path reuses dot-only input buffers
-within their loop depth, protects outer Q across iterations and updates a
-single-use pointwise loop-carried accumulator in place. A carry-observer test
-checks that an old value still read after dot cannot be overwritten. Full-output
-D=128 occupies 16192 of 16384 local bytes, allowing at most one CTA/four warps
-per core. D=64 occupies 9024 bytes and has the same CTA-capacity bound. These
-are resource bounds; actual occupancy is not measured.
+NRC controls accumulator width. All attention variants use BM16, FP16 inputs/probabilities and
+FP32 scores/state. Tile policies differ, so T3/T2 comparisons combine scheduling and tile effects.
+The T3 source contains real next-iteration prefetch, but an overlap percentage is not measured.
 
-Exp results are materialized once. An explicitly enabled FP32 range-reduction
-and degree-eight polynomial option further reduces RV32 libm cost. On 20009
-actual-device samples, including underflow/overflow and special values, maximum
-error was 1 ULP against float64 exp rounded to FP32. This is a sampled result,
-not a global accuracy proof. The default compiler still uses libm; split32,
-full-output/libm and full-output/FP32-exp configurations remain available. At
-S=17/H=2/D=128 these take 12660590, 3438539 and 1103375 cycles, respectively.
+The CPU reference evaluates quantized inputs in float64. The unchanged elementwise criterion is
+|error|<=0.003+0.003·|reference|; small compiler probes also use1e-4. Each final selected record
+retains complete output size, output/reference hashes, error metrics, generated code and archives.
+All15 shape input hashes match frozen historical attempts. TCU and DXA work are independently
+calculated from grid/tile/causal bounds and checked against actual counters.
 
-## 4. Experimental method
+One fresh worker/device is used per attempt. Final cells each have one timed sample. Six key small
+cells additionally have one warmup and three measurements; repeat verification passed=True.
+Warmup prepares compiler/host caches, not a persistent simulated-device cache. Compiler API time
+and host simulation duration remain separate from device cycles. Native build time is separate
+from Triton compile time. Large cells are not assigned statistical error bars from one sample.
 
-The timed model has one core, 16 warps, four threads/warp, issue width four,
-16 KB local memory and enabled TFR FP16 WGMMA/DXA. Exact resolved configuration,
-pins and actual node tools are stored in environment.lock and experiments/configs.
-Source and durable results reside in home; builds and execution use allocated
-c00/c03/c04 scratch. Native 64³ reproduced 86043 cycles on all three nodes.
-Host wall time is kept separate and is not used as device performance.
+Builds and simulations run on c02/c03/c04 own scratch with8 host CPUs and1GiB per simulation.
+The model still has one GPU core. More allocated host CPUs do not create more simulated cores.
+New small deadlines are1200s; previously unsuccessful/large retries use3600s. Low-QOS preemptions
+are retained separately from timeouts; permitted default normal QOS is used for retries. Active
+jobs are never restarted merely because an observation call ends. Completed scratch is retired
+only after compilation archives are checked.
 
-The CPU reference computes in float64 from the already-quantized FP16 inputs.
-The common runner records maximum absolute/relative error and NRMSE, with the
-predefined criterion |error| <= 0.003 + 0.003*|reference|. Smaller compiler tests
-also use the unchanged tighter 1e-4 criterion. Zeros, structured, constant and
-two random seeds are tested on key cases. Attention's maximum relative error
-can be large near zero; the CSV preserves it alongside absolute error and NRMSE.
+## Complete size results
 
-GEMM work is 2MNK; attention uses 4BHS²D dense-equivalent FLOPs consistently.
-Causal streaming skips some future-key tiles, so this is not its actual retired
-operation count. FLOPs/cycle is not converted to TFLOPS. Speedups require matching
-shape, inputs, precision class, layout and hardware. Functional steps are never
-used as timed cycles. TCU/DXA utilization remains null: collected event counts
-do not establish utilization or DMA/compute overlap.
+Values are device cycles. TIMEOUT retains a one-hour bound, not zero cycles.
 
-Key GEMM 64 and attention S=64/D=64 runs use one warmup and three measured
-fresh-device trials. Cycles are identical across repetitions. Larger cases
-generally have one sample; sample counts/ranges are retained. Fresh workers are
-required by a SimX device-reopening problem, so warmup prepares host/compiler
-caches rather than a persistent device cache. Compiler API time and simulator
-wall time are recorded independently; reused compilation hashes are identified.
+### Square GEMM
 
-## 5. Results and bottlenecks
+| Size | Naive/T0 | T1 | T2 | T3 | Native |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 64 | 4,122,386 | 154,130 | 88,808 | 111,096 | 86,043 |
+| 128 | 32,133,738 | 987,085 | 559,680 | 696,766 | 639,597 |
+| 256 | 254,727,770 | 6,946,261 | 3,924,178 | 4,686,938 | 4,967,929 |
+| 512 | TIMEOUT (1 h) | 51,719,037 | 29,069,526 | 33,532,567 | 39,007,926 |
+| 1024 | TIMEOUT (1 h) | 404,874,013 | 224,117,717 | 262,262,507 | 354,166,373 |
 
-| Square N | Native cycles | T1 cycles | Default T2 cycles |
-| ---: | ---: | ---: | ---: |
-| 64 | 86043 | 640643 | 205457 |
-| 128 | 639597 | 4923463 | 1437398 |
-| 256 | 4967929 | 38548415 | 10800014 |
-| 512 | 39007926 | TIMEOUT | 83137767 |
-| 1024 | TIMEOUT | TIMEOUT | TIMEOUT |
-| 2048 | TIMEOUT | TIMEOUT | TIMEOUT |
+### Causal attention D=64
 
-Default T2 improves over T1 by 3.12–3.57× on completed square pairs, but reaches
-only about 0.42–0.47× native performance. The generated program retains local
-SSA/carry traffic and lacks the native kernel's multicast organization. These
-source-level differences explain plausible remaining overhead; the collected
-counts do not measure a corresponding DRAM-byte reduction.
+| Size | Naive/T0 | T1 | T2 | T3 | Native |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 64 | 148,339,878 | 3,929,428 | 3,333,343 | 3,372,158 | 17,377,722 |
+| 128 | 527,032,123 | 11,699,395 | 9,696,308 | 10,605,516 | 62,941,018 |
+| 256 | 1,979,800,846 | 39,043,473 | 31,513,074 | 36,658,349 | 243,929,836 |
+| 512 | TIMEOUT (1 h) | 140,996,874 | 111,512,896 | 135,110,141 | 956,886,369 |
+| 1024 | TIMEOUT (1 h) | 532,480,304 | 416,964,137 | 517,407,598 | TIMEOUT (1 h) |
 
-At 64³, T1/T2 retire 88832/41856 LSU instructions with the same 16384 TCU
-micro-ops. Increasing BK from 8 to 64 reduces DXA completions from 512 to 64
-and cycles from 295856 to 130588, while raising local memory from 1920 to 4608
-bytes. Same-BK64 local reuse reduces that to 3584 bytes and 100803 cycles. The
-tuned case is shown separately and is not substituted into default T2 curves.
+### Causal attention D=128
 
-| S | D | Triton T2 cycles | Native cycles | Native/T2 |
-| ---: | ---: | ---: | ---: | ---: |
-| 64 | 64 | 9150347 | 17377722 | 1.899× |
-| 64 | 128 | 14848064 | 18727407 | 1.261× |
-| 128 | 64 | 31353407 | 62941018 | 2.007× |
-| 128 | 128 | 50449465 | 68218267 | 1.352× |
-| 256 | 64 | 114850593 | 243929836 | 2.124× |
-| 256 | 128 | 183747129 | TIMEOUT | — |
+| Size | Naive/T0 | T1 | T2 | T3 | Native |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 64 | 294,676,177 | 5,289,147 | 4,935,650 | 5,082,872 | 18,727,407 |
+| 128 | 1,047,142,285 | 16,253,293 | 14,982,325 | 15,563,543 | 68,218,267 |
+| 256 | TIMEOUT (1 h) | 56,120,691 | 50,407,269 | 52,971,004 | 262,177,265 |
+| 512 | TIMEOUT (1 h) | 200,730,897 | 182,591,786 | 192,270,073 | 1,034,683,199 |
+| 1024 | TIMEOUT (1 h) | 763,656,182 | 692,296,489 | 726,237,901 | TIMEOUT (1 h) |
 
-S=512/1024 at both dimensions remains unverified after bounded timed probes.
-The completed attention results benefit from fusion, causal work elimination,
-reused local state and the explicit FP32 exp option; they do not isolate a
-compiler-only advantage over an equally fused handwritten kernel.
+FLOPs/cycle uses2MNK for GEMM and4BHS²D dense-equivalent work for every attention curve.
+Causal tile work and padded tensor operations differ from dense-equivalent FLOPs. No target MHz
+or TFLOPS conversion is assumed. Missing native pairs have no reported speedup.
 
-![GEMM cycles](figures/fig1_gemm_cycles.png)
-![Matched GEMM speedups](figures/fig2_gemm_speedup.png)
-![GEMM ablation](figures/fig3_gemm_ablation.png)
-![Attention cycles](figures/fig4_attention_cycles.png)
-![Matched attention speedups](figures/fig5_attention_speedup.png)
-![Measured counts and local resources; utilization is unavailable](figures/fig6_counters_resources.png)
-![Compiler API time and binary size, including cache reuse](figures/fig7_compilation.png)
-![All sixteen primary T2 statuses](figures/fig8_coverage.png)
+![GEMM cycles](figures/final_gemm_cycles.png)
 
-## 6. Failures, limits and reproduction
+![GEMM native/Triton](figures/final_gemm_speedup.png)
 
-The first native attention measurement incorrectly summed cumulative MPM
-snapshots. This was corrected to per-launch deltas; original rows remain and
-explicit correction records supersede them. Analysis uses the correction-aware
-reader. Other retained failures include signed TTIR comparisons, local lvalue
-casts, tensor macro/uop interpretation, duplicated exp and a SimX topology
-failure during device reopening. The latter produced 10.66 GB of padding;
-the stopped raw log was losslessly compressed and checksum-verified.
+![Selected T1/T2/T3 GEMM](figures/final_gemm_ablation.png)
 
-Three low-priority extended jobs were preempted. Scheduler logs and partial
-artifacts are retained as PREEMPTED, and complete reruns supply final results.
-All timeouts retain their configured deadline and compiled artifacts. Missing
-cycles are not plotted at zero. The independent native D=128/S=256 run exhausted
-its 1800-second budget; no speedup is inferred for that pair.
+![Attention cycles](figures/final_attention_cycles.png)
 
-RTL crosschecking did not reach execution. Build-only overrides supplied the
-omitted TLB package and corrected tool assumptions, retaining 37 existing RTL
-warnings. Verilator 5.028 generated an out-of-bounds LSU mux padding read; a
-pin-specific zero-extension repair passed 4100 independent bit-selection checks.
-Generated FPU DPI code then exposed further array-bounds errors. C++ bounds
-checks were retained and the build was recorded as failed. No RTL numerical,
-RTL timing or FPGA board validation is claimed.
+![Attention native/Triton](figures/final_attention_speedup.png)
 
-Run the checked Slurm scripts from the project root. scripts/compute_env.sh
-selects the prepared node-local environment; scripts/p6_plot.slurm regenerates
-all tables and figures from experiments/results.jsonl without rerunning kernels.
-See [reproduction instructions](reproduction.md), [selected-run coverage](results_tables.md),
-[evaluation manifest](evaluation_manifest.json) and the P0–P6 phase reports for
-commands, exact configurations, raw evidence and remaining limits. The original
-proposal and implementation plan remain byte-for-byte copies of the supplied files.
+![Measured counters and local memory](figures/final_counters.png)
+
+![Compiler API time and device binary size](figures/final_compilation.png)
+
+![Sequential optimization targets](figures/final_rounds.png)
+
+## Remaining limits and next questions
+
+T2 generally remains faster than T3 in the selected results. A prefetch schedule alone does not
+establish latency hiding: double-buffer/local-memory costs and tile choices can outweigh overlap.
+Direct global Q fragments trade local capacity for repeated ordinary reads. The next useful study
+is a matched-tile pipeline ablation with validated overlap counters, followed by layout/register
+pressure and occupancy analysis. Static spill sites are not dynamic spill traffic, and LSU/DXA
+event counts are not DRAM-byte or utilization measurements. TCU/DXA utilization stays null.
+
+Portability beyond pinned RV32/warp4/TCU/DXA/16KiB is unverified. The compiler requires four-warps
+for the supported WGMMA geometry and reads core0 counters. Partial overlapping host views,
+arbitrary Triton operations and standard kernel[grid] launch syntax remain outside tested support.
+RTL crosschecking did not reach numerical execution because the pinned Verilator FPU DPI build
+failed with retained bounds-check errors. No RTL timing, FPGA board result or arbitrary-GPU claim
+is made. Historical P0–P6 and R1–R5 evidence remains intact.
+
+## Evidence and reproduction
+
+- [Exact final invocations and policies](../experiments/configs/R10_final.json)
+- [Scheduling, retries and source/input hashes](../experiments/configs/R10_final_submission.json)
+- [All75 selected rows and metrics](../experiments/summaries/R6_R10_final.csv)
+- [Five-round goals and evidence](../doc/optimization_goals_R6_R10.md)
+- [R10 per-cell verification](optimization_next/R10/acceptance.json)
+- [Reproduction commands](optimization_next/reproduction.md)

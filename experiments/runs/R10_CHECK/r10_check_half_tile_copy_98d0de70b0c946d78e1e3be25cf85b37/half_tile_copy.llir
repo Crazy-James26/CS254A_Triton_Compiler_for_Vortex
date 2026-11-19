@@ -1,0 +1,351 @@
+; ModuleID = '/scratch/jameszhang23/Triton_2_Vortex_Compiler/r10_check-656078/compile/compile_c24norz2/kernel.cpp'
+source_filename = "/scratch/jameszhang23/Triton_2_Vortex_Compiler/r10_check-656078/compile/compile_c24norz2/kernel.cpp"
+target datalayout = "e-m:e-p:32:32-i64:64-n32-S128"
+target triple = "riscv32-unknown-unknown-elf"
+
+@.str = private unnamed_addr constant [15 x i8] c"vortex.uniform\00", section "llvm.metadata"
+@.str.1 = private unnamed_addr constant [100 x i8] c"/scratch/jameszhang23/Triton_2_Vortex_Compiler/r10_check-656078/compile/compile_c24norz2/kernel.cpp\00", section "llvm.metadata"
+@.str.2 = private unnamed_addr constant [93 x i8] c"/scratch/jameszhang23/Triton_2_Vortex_Compiler/node-env/vortex/sw/kernel/include/vx_spawn2.h\00", section "llvm.metadata"
+@.str.3 = private unnamed_addr constant [14 x i8] c"vortex.kernel\00", section "llvm.metadata"
+@llvm.global.annotations = appending global [1 x { ptr, ptr, ptr, i32, ptr }] [{ ptr, ptr, ptr, i32, ptr } { ptr @half_tile_copy, ptr @.str.3, ptr @.str.1, i32 16, ptr null }], section "llvm.metadata"
+@llvm.used = appending global [1 x ptr] [ptr @half_tile_copy], section "llvm.metadata"
+
+; Function Attrs: mustprogress nounwind
+define dso_local void @half_tile_copy(ptr noundef %0) #0 {
+  %2 = alloca i32, align 4
+  %3 = alloca i32, align 4
+  %4 = alloca i32, align 4
+  %5 = alloca ptr, align 4
+  %6 = alloca ptr, align 4
+  %7 = alloca ptr, align 4
+  %8 = alloca i32, align 4
+  %9 = alloca i32, align 4
+  %10 = alloca i32, align 4
+  store ptr %0, ptr %5, align 4, !tbaa !7
+  %11 = tail call ptr @llvm.riscv.vx.uniform.p0.p0(ptr %0)
+  call void @llvm.var.annotation.p0.p0(ptr nonnull %5, ptr nonnull @.str, ptr nonnull @.str.1, i32 16, ptr null)
+  call void @llvm.lifetime.start.p0(i64 4, ptr nonnull %6) #5
+  call void @llvm.var.annotation.p0.p0(ptr nonnull %6, ptr nonnull @.str, ptr nonnull @.str.1, i32 17, ptr null)
+  %12 = load i64, ptr %11, align 8, !tbaa !12
+  %13 = trunc i64 %12 to i32
+  %14 = inttoptr i32 %13 to ptr
+  store ptr %14, ptr %6, align 4, !tbaa !16
+  %15 = call ptr @llvm.riscv.vx.uniform.p0.p0(ptr %14)
+  call void @llvm.lifetime.start.p0(i64 4, ptr nonnull %7) #5
+  call void @llvm.var.annotation.p0.p0(ptr nonnull %7, ptr nonnull @.str, ptr nonnull @.str.1, i32 18, ptr null)
+  %16 = getelementptr inbounds nuw i8, ptr %11, i32 8
+  %17 = load i64, ptr %16, align 8, !tbaa !18
+  %18 = trunc i64 %17 to i32
+  %19 = inttoptr i32 %18 to ptr
+  store ptr %19, ptr %7, align 4, !tbaa !16
+  %20 = call ptr @llvm.riscv.vx.uniform.p0.p0(ptr %19)
+  call void @llvm.lifetime.start.p0(i64 4, ptr nonnull %8) #5
+  call void @llvm.var.annotation.p0.p0(ptr nonnull %8, ptr nonnull @.str, ptr nonnull @.str.1, i32 19, ptr null)
+  %21 = getelementptr inbounds nuw i8, ptr %11, i32 16
+  %22 = load i32, ptr %21, align 8, !tbaa !19
+  store i32 %22, ptr %8, align 4, !tbaa !20
+  %23 = call i32 @llvm.riscv.vx.uniform.i32.i32(i32 %22)
+  call void @llvm.lifetime.start.p0(i64 4, ptr nonnull %9) #5
+  call void @llvm.var.annotation.p0.p0(ptr nonnull %9, ptr nonnull @.str, ptr nonnull @.str.1, i32 20, ptr null)
+  %24 = getelementptr inbounds nuw i8, ptr %11, i32 20
+  %25 = load i32, ptr %24, align 4, !tbaa !21
+  store i32 %25, ptr %9, align 4, !tbaa !20
+  %26 = call i32 @llvm.riscv.vx.uniform.i32.i32(i32 %25)
+  call void @llvm.lifetime.start.p0(i64 4, ptr nonnull %10) #5
+  call void @llvm.var.annotation.p0.p0(ptr nonnull %10, ptr nonnull @.str, ptr nonnull @.str.1, i32 21, ptr null)
+  call void @llvm.lifetime.start.p0(i64 4, ptr nonnull %4) #5
+  call void @llvm.var.annotation.p0.p0(ptr nonnull %4, ptr nonnull @.str, ptr nonnull @.str.2, i32 50, ptr null)
+  %27 = call i32 asm "csrr $0, $1", "=r,i"(i32 3286) #6, !srcloc !22
+  %28 = call noundef i32 @llvm.riscv.vx.uniform.i32.i32(i32 %27)
+  call void @llvm.lifetime.end.p0(i64 4, ptr nonnull %4) #5
+  store i32 %28, ptr %10, align 4, !tbaa !20
+  %29 = call i32 @llvm.riscv.vx.uniform.i32.i32(i32 %28)
+  %30 = call noundef i32 asm "csrr $0, $1", "=r,i"(i32 3283) #6, !srcloc !23
+  %31 = icmp ult i32 %30, 16
+  call void @llvm.assume(i1 %31)
+  %32 = call i32 asm "csrr $0, $1", "=r,i"(i32 3295) #6, !srcloc !24
+  %33 = inttoptr i32 %32 to ptr
+  %34 = icmp sgt i32 %23, -1
+  %35 = icmp sgt i32 %26, -1
+  %36 = select i1 %34, i1 %35, i1 false
+  %37 = icmp ult i32 %29, 134217727
+  %38 = select i1 %36, i1 %37, i1 false
+  %39 = shl i32 %29, 4
+  br i1 %38, label %40, label %48
+
+40:                                               ; preds = %1
+  %41 = add nuw nsw i32 %39, 16
+  %42 = icmp samesign ule i32 %41, %23
+  %43 = icmp samesign ugt i32 %26, 32
+  %44 = and i32 %26, 1
+  %45 = icmp eq i32 %44, 0
+  %46 = and i1 %43, %45
+  %47 = select i1 %42, i1 %46, i1 false
+  br i1 %47, label %66, label %48
+
+48:                                               ; preds = %1, %66, %40
+  %49 = or disjoint i32 %30, 16
+  %50 = add nuw nsw i32 %30, 1
+  %51 = icmp slt i32 %50, %26
+  %52 = getelementptr half, ptr %15, i32 %30
+  %53 = getelementptr i8, ptr %52, i32 2
+  %54 = add nuw nsw i32 %30, 17
+  %55 = icmp slt i32 %54, %26
+  %56 = getelementptr half, ptr %15, i32 %49
+  %57 = getelementptr i8, ptr %56, i32 2
+  %58 = add nuw nsw i32 %30, 1
+  %59 = icmp slt i32 %58, %26
+  %60 = getelementptr half, ptr %15, i32 %30
+  %61 = getelementptr i8, ptr %60, i32 2
+  %62 = add nuw nsw i32 %30, 17
+  %63 = icmp slt i32 %62, %26
+  %64 = getelementptr half, ptr %15, i32 %49
+  %65 = getelementptr i8, ptr %64, i32 2
+  br label %112
+
+66:                                               ; preds = %40
+  %67 = mul i32 %39, %26
+  %68 = getelementptr inbounds half, ptr %15, i32 %67
+  %69 = getelementptr inbounds nuw i8, ptr %68, i32 2
+  %70 = ptrtoint ptr %69 to i32
+  %71 = and i32 %70, 3
+  %72 = icmp eq i32 %71, 0
+  br i1 %72, label %73, label %48
+
+73:                                               ; preds = %66
+  %74 = shl nuw nsw i32 %30, 2
+  %75 = getelementptr i8, ptr %15, i32 %74
+  %76 = getelementptr i8, ptr %75, i32 2
+  br label %77
+
+77:                                               ; preds = %77, %73
+  %78 = phi i32 [ %30, %73 ], [ %110, %77 ]
+  %79 = lshr i32 %78, 4
+  %80 = add nuw nsw i32 %79, %39
+  %81 = mul i32 %80, %26
+  %82 = getelementptr half, ptr %76, i32 %81
+  call void @llvm.assume(i1 true) [ "align"(ptr %82, i32 4) ]
+  %83 = load i32, ptr %82, align 4
+  %84 = shl nuw nsw i32 %78, 2
+  %85 = getelementptr inbounds nuw i8, ptr %33, i32 %84
+  call void @llvm.assume(i1 true) [ "align"(ptr %85, i32 4) ]
+  store i32 %83, ptr %85, align 4
+  %86 = add nuw nsw i32 %78, 16
+  %87 = lshr i32 %86, 4
+  %88 = add nuw nsw i32 %87, %39
+  %89 = mul i32 %88, %26
+  %90 = getelementptr half, ptr %76, i32 %89
+  call void @llvm.assume(i1 true) [ "align"(ptr %90, i32 4) ]
+  %91 = load i32, ptr %90, align 4
+  %92 = shl nuw nsw i32 %86, 2
+  %93 = getelementptr inbounds nuw i8, ptr %33, i32 %92
+  call void @llvm.assume(i1 true) [ "align"(ptr %93, i32 4) ]
+  store i32 %91, ptr %93, align 4
+  %94 = add nuw nsw i32 %78, 32
+  %95 = lshr i32 %94, 4
+  %96 = add nuw nsw i32 %95, %39
+  %97 = mul i32 %96, %26
+  %98 = getelementptr half, ptr %76, i32 %97
+  call void @llvm.assume(i1 true) [ "align"(ptr %98, i32 4) ]
+  %99 = load i32, ptr %98, align 4
+  %100 = shl nuw nsw i32 %94, 2
+  %101 = getelementptr inbounds nuw i8, ptr %33, i32 %100
+  call void @llvm.assume(i1 true) [ "align"(ptr %101, i32 4) ]
+  store i32 %99, ptr %101, align 4
+  %102 = add nuw nsw i32 %78, 48
+  %103 = lshr i32 %102, 4
+  %104 = add nuw nsw i32 %103, %39
+  %105 = mul i32 %104, %26
+  %106 = getelementptr half, ptr %76, i32 %105
+  call void @llvm.assume(i1 true) [ "align"(ptr %106, i32 4) ]
+  %107 = load i32, ptr %106, align 4
+  %108 = shl nuw nsw i32 %102, 2
+  %109 = getelementptr inbounds nuw i8, ptr %33, i32 %108
+  call void @llvm.assume(i1 true) [ "align"(ptr %109, i32 4) ]
+  store i32 %107, ptr %109, align 4
+  %110 = add nuw nsw i32 %78, 64
+  %111 = icmp samesign ult i32 %78, 192
+  br i1 %111, label %77, label %163, !llvm.loop !25
+
+112:                                              ; preds = %158, %48
+  %113 = phi i32 [ %30, %48 ], [ %161, %158 ]
+  %114 = lshr i32 %113, 5
+  %115 = add nuw nsw i32 %114, %39
+  %116 = icmp slt i32 %115, %23
+  %117 = and i1 %116, %51
+  br i1 %117, label %118, label %122
+
+118:                                              ; preds = %112
+  %119 = mul i32 %115, %26
+  %120 = getelementptr half, ptr %53, i32 %119
+  %121 = load half, ptr %120, align 2, !tbaa !28
+  br label %122
+
+122:                                              ; preds = %112, %118
+  %123 = phi half [ %121, %118 ], [ 0xH0000, %112 ]
+  %124 = getelementptr inbounds nuw half, ptr %33, i32 %113
+  store half %123, ptr %124, align 2, !tbaa !28
+  %125 = add nuw nsw i32 %113, 16
+  %126 = lshr i32 %125, 5
+  %127 = add nuw nsw i32 %126, %39
+  %128 = icmp slt i32 %127, %23
+  %129 = and i1 %128, %55
+  br i1 %129, label %130, label %134
+
+130:                                              ; preds = %122
+  %131 = mul i32 %127, %26
+  %132 = getelementptr half, ptr %57, i32 %131
+  %133 = load half, ptr %132, align 2, !tbaa !28
+  br label %134
+
+134:                                              ; preds = %130, %122
+  %135 = phi half [ %133, %130 ], [ 0xH0000, %122 ]
+  %136 = getelementptr inbounds nuw half, ptr %33, i32 %125
+  store half %135, ptr %136, align 2, !tbaa !28
+  %137 = add nuw nsw i32 %113, 32
+  %138 = lshr i32 %137, 5
+  %139 = add nuw nsw i32 %138, %39
+  %140 = icmp slt i32 %139, %23
+  %141 = and i1 %140, %59
+  br i1 %141, label %142, label %146
+
+142:                                              ; preds = %134
+  %143 = mul i32 %139, %26
+  %144 = getelementptr half, ptr %61, i32 %143
+  %145 = load half, ptr %144, align 2, !tbaa !28
+  br label %146
+
+146:                                              ; preds = %142, %134
+  %147 = phi half [ %145, %142 ], [ 0xH0000, %134 ]
+  %148 = getelementptr inbounds nuw half, ptr %33, i32 %137
+  store half %147, ptr %148, align 2, !tbaa !28
+  %149 = add nuw nsw i32 %113, 48
+  %150 = lshr i32 %149, 5
+  %151 = add nuw nsw i32 %150, %39
+  %152 = icmp slt i32 %151, %23
+  %153 = and i1 %152, %63
+  br i1 %153, label %154, label %158
+
+154:                                              ; preds = %146
+  %155 = mul i32 %151, %26
+  %156 = getelementptr half, ptr %65, i32 %155
+  %157 = load half, ptr %156, align 2, !tbaa !28
+  br label %158
+
+158:                                              ; preds = %154, %146
+  %159 = phi half [ %157, %154 ], [ 0xH0000, %146 ]
+  %160 = getelementptr inbounds nuw half, ptr %33, i32 %149
+  store half %159, ptr %160, align 2, !tbaa !28
+  %161 = add nuw nsw i32 %113, 64
+  %162 = icmp samesign ult i32 %113, 448
+  br i1 %162, label %112, label %163, !llvm.loop !30
+
+163:                                              ; preds = %158, %77
+  call void @llvm.lifetime.start.p0(i64 4, ptr nonnull %3) #5
+  call void @llvm.var.annotation.p0.p0(ptr nonnull %3, ptr nonnull @.str, ptr nonnull @.str.2, i32 122, ptr null)
+  %164 = call i32 asm "csrr $0, $1", "=r,i"(i32 3280) #6, !srcloc !31
+  %165 = call noundef i32 @llvm.riscv.vx.uniform.i32.i32(i32 %164)
+  call void @llvm.lifetime.end.p0(i64 4, ptr nonnull %3) #5
+  call void @llvm.lifetime.start.p0(i64 4, ptr nonnull %2) #5
+  call void @llvm.var.annotation.p0.p0(ptr nonnull %2, ptr nonnull @.str, ptr nonnull @.str.2, i32 143, ptr null)
+  %166 = call i32 asm "csrr $0, $1", "=r,i"(i32 3282) #6, !srcloc !32
+  %167 = call noundef i32 @llvm.riscv.vx.uniform.i32.i32(i32 %166)
+  call void @llvm.lifetime.end.p0(i64 4, ptr nonnull %2) #5
+  call void asm sideeffect ".insn r $0, 4, 0, x0, $1, $2", "i,r,r,~{memory}"(i32 11, i32 %165, i32 %167) #5, !srcloc !33
+  br label %169
+
+168:                                              ; preds = %181
+  call void @llvm.lifetime.end.p0(i64 4, ptr nonnull %10) #5
+  call void @llvm.lifetime.end.p0(i64 4, ptr nonnull %9) #5
+  call void @llvm.lifetime.end.p0(i64 4, ptr nonnull %8) #5
+  call void @llvm.lifetime.end.p0(i64 4, ptr nonnull %7) #5
+  call void @llvm.lifetime.end.p0(i64 4, ptr nonnull %6) #5
+  ret void
+
+169:                                              ; preds = %163, %181
+  %170 = phi i32 [ %30, %163 ], [ %182, %181 ]
+  %171 = lshr i32 %170, 5
+  %172 = add nuw nsw i32 %171, %39
+  %173 = icmp slt i32 %172, %23
+  br i1 %173, label %174, label %181
+
+174:                                              ; preds = %169
+  %175 = shl i32 %172, 6
+  %176 = getelementptr inbounds i8, ptr %20, i32 %175
+  %177 = and i32 %170, 31
+  %178 = getelementptr inbounds nuw half, ptr %176, i32 %177
+  %179 = getelementptr inbounds nuw half, ptr %33, i32 %170
+  %180 = load half, ptr %179, align 2, !tbaa !28
+  store half %180, ptr %178, align 2, !tbaa !28
+  br label %181
+
+181:                                              ; preds = %169, %174
+  %182 = add nuw nsw i32 %170, 16
+  %183 = icmp samesign ult i32 %170, 496
+  br i1 %183, label %169, label %168, !llvm.loop !34
+}
+
+; Function Attrs: mustprogress nocallback nofree nosync nounwind willreturn memory(inaccessiblemem: readwrite)
+declare void @llvm.var.annotation.p0.p0(ptr, ptr, ptr, i32, ptr) #1
+
+; Function Attrs: mustprogress nocallback nofree nosync nounwind willreturn memory(argmem: readwrite)
+declare void @llvm.lifetime.start.p0(i64 immarg, ptr nocapture) #2
+
+; Function Attrs: mustprogress nocallback nofree nosync nounwind willreturn memory(inaccessiblemem: write)
+declare void @llvm.assume(i1 noundef) #3
+
+; Function Attrs: mustprogress nocallback nofree nosync nounwind willreturn memory(argmem: readwrite)
+declare void @llvm.lifetime.end.p0(i64 immarg, ptr nocapture) #2
+
+; Function Attrs: nofree nosync nounwind memory(none)
+declare ptr @llvm.riscv.vx.uniform.p0.p0(ptr) #4
+
+; Function Attrs: nofree nosync nounwind memory(none)
+declare i32 @llvm.riscv.vx.uniform.i32.i32(i32) #4
+
+attributes #0 = { mustprogress nounwind "no-trapping-math"="true" "stack-protector-buffer-size"="8" "target-cpu"="generic-rv32" "target-features"="+32bit,+a,+f,+m,+relax,+xvortex,+zaamo,+zalrsc,+zicond,+zicsr,+zmmul,-b,-c,-d,-e,-experimental-sdext,-experimental-sdtrig,-experimental-smctr,-experimental-ssctr,-experimental-svukte,-experimental-xqcia,-experimental-xqciac,-experimental-xqcicli,-experimental-xqcicm,-experimental-xqcics,-experimental-xqcicsr,-experimental-xqciint,-experimental-xqcilo,-experimental-xqcilsm,-experimental-xqcisls,-experimental-zalasr,-experimental-zicfilp,-experimental-zicfiss,-experimental-zvbc32e,-experimental-zvkgs,-h,-sha,-shcounterenw,-shgatpa,-shtvala,-shvsatpa,-shvstvala,-shvstvecd,-smaia,-smcdeleg,-smcsrind,-smdbltrp,-smepmp,-smmpm,-smnpm,-smrnmi,-smstateen,-ssaia,-ssccfg,-ssccptr,-sscofpmf,-sscounterenw,-sscsrind,-ssdbltrp,-ssnpm,-sspm,-ssqosid,-ssstateen,-ssstrict,-sstc,-sstvala,-sstvecd,-ssu64xl,-supm,-svade,-svadu,-svbare,-svinval,-svnapot,-svpbmt,-svvptc,-v,-xcvalu,-xcvbi,-xcvbitmanip,-xcvelw,-xcvmac,-xcvmem,-xcvsimd,-xmipscmove,-xmipslsp,-xsfcease,-xsfvcp,-xsfvfnrclipxfqf,-xsfvfwmaccqqq,-xsfvqmaccdod,-xsfvqmaccqoq,-xsifivecdiscarddlone,-xsifivecflushdlone,-xtheadba,-xtheadbb,-xtheadbs,-xtheadcmo,-xtheadcondmov,-xtheadfmemidx,-xtheadmac,-xtheadmemidx,-xtheadmempair,-xtheadsync,-xtheadvdot,-xventanacondops,-xwchc,-za128rs,-za64rs,-zabha,-zacas,-zama16b,-zawrs,-zba,-zbb,-zbc,-zbkb,-zbkc,-zbkx,-zbs,-zca,-zcb,-zcd,-zce,-zcf,-zcmop,-zcmp,-zcmt,-zdinx,-zfa,-zfbfmin,-zfh,-zfhmin,-zfinx,-zhinx,-zhinxmin,-zic64b,-zicbom,-zicbop,-zicboz,-ziccamoa,-ziccif,-zicclsm,-ziccrse,-zicntr,-zifencei,-zihintntl,-zihintpause,-zihpm,-zimop,-zk,-zkn,-zknd,-zkne,-zknh,-zkr,-zks,-zksed,-zksh,-zkt,-ztso,-zvbb,-zvbc,-zve32f,-zve32x,-zve64d,-zve64f,-zve64x,-zvfbfmin,-zvfbfwma,-zvfh,-zvfhmin,-zvkb,-zvkg,-zvkn,-zvknc,-zvkned,-zvkng,-zvknha,-zvknhb,-zvks,-zvksc,-zvksed,-zvksg,-zvksh,-zvkt,-zvl1024b,-zvl128b,-zvl16384b,-zvl2048b,-zvl256b,-zvl32768b,-zvl32b,-zvl4096b,-zvl512b,-zvl64b,-zvl65536b,-zvl8192b" }
+attributes #1 = { mustprogress nocallback nofree nosync nounwind willreturn memory(inaccessiblemem: readwrite) }
+attributes #2 = { mustprogress nocallback nofree nosync nounwind willreturn memory(argmem: readwrite) }
+attributes #3 = { mustprogress nocallback nofree nosync nounwind willreturn memory(inaccessiblemem: write) }
+attributes #4 = { nofree nosync nounwind memory(none) }
+attributes #5 = { nounwind }
+attributes #6 = { nounwind memory(none) }
+
+!llvm.module.flags = !{!0, !1, !2, !4, !5}
+!llvm.ident = !{!6}
+
+!0 = !{i32 1, !"wchar_size", i32 4}
+!1 = !{i32 1, !"target-abi", !"ilp32f"}
+!2 = !{i32 6, !"riscv-isa", !3}
+!3 = !{!"rv32i2p1_m2p0_a2p1_f2p2_zicond1p0_zicsr2p0_zmmul1p0_zaamo1p0_zalrsc1p0_xvortex1p0"}
+!4 = !{i32 1, !"Code Model", i32 3}
+!5 = !{i32 8, !"SmallDataLimit", i32 0}
+!6 = !{!"clang version 20.1.8 (https://github.com/vortexgpgpu/llvm.git a81a5957f4060a2474ac372ff9eb98a64491aa0f)"}
+!7 = !{!8, !8, i64 0}
+!8 = !{!"p1 _ZTS10KernelArgs", !9, i64 0}
+!9 = !{!"any pointer", !10, i64 0}
+!10 = !{!"omnipotent char", !11, i64 0}
+!11 = !{!"Simple C++ TBAA"}
+!12 = !{!13, !14, i64 0}
+!13 = !{!"_ZTS10KernelArgs", !14, i64 0, !14, i64 8, !15, i64 16, !15, i64 20}
+!14 = !{!"long long", !10, i64 0}
+!15 = !{!"int", !10, i64 0}
+!16 = !{!17, !17, i64 0}
+!17 = !{!"p1 _Float16", !9, i64 0}
+!18 = !{!13, !14, i64 8}
+!19 = !{!13, !15, i64 16}
+!20 = !{!15, !15, i64 0}
+!21 = !{!13, !15, i64 20}
+!22 = !{i64 2147655462}
+!23 = !{i64 2147654929}
+!24 = !{i64 2148698185}
+!25 = distinct !{!25, !26, !27}
+!26 = !{!"llvm.loop.mustprogress"}
+!27 = !{!"llvm.loop.unroll.disable"}
+!28 = !{!29, !29, i64 0}
+!29 = !{!"_Float16", !10, i64 0}
+!30 = distinct !{!30, !26, !27}
+!31 = !{i64 2147657325}
+!32 = !{i64 2147657946}
+!33 = !{i64 43479}
+!34 = distinct !{!34, !26}

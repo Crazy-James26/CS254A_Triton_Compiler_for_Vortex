@@ -1,3 +1,6 @@
+> Historical P0–P6 snapshot. Current R6–R10 results and commands are in
+> [the final report](final_report.md) and [current reproduction](optimization_next/reproduction.md).
+
 # Primary T2 coverage
 
 | Case | Status | Device cycles | Max absolute error | Selected runs |

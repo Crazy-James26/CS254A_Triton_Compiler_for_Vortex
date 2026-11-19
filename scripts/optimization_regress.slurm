@@ -6,7 +6,7 @@
 #SBATCH --nodelist=c00
 #SBATCH --nodes=1
 #SBATCH --ntasks=1
-#SBATCH --cpus-per-task=1
+#SBATCH --cpus-per-task=8
 #SBATCH --mem=1G
 #SBATCH --time=00:15:00
 #SBATCH --output=/home/jameszhang23/CS254/Triton_2_Vortex_Compiler/experiments/runs/opt-regress-%j.log

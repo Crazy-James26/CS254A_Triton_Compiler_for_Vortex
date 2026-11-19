@@ -1,0 +1,24 @@
+#include <vx_spawn2.h>
+#include <stdint.h>
+#include <stddef.h>
+#include <math.h>
+struct KernelArgs {
+  uint64_t a0;
+};
+static_assert(sizeof(KernelArgs)==8, "kernel argument ABI size");
+static_assert(offsetof(KernelArgs,a0)==0, "argument offset");
+__kernel void launch_coordinates(KernelArgs* __UNIFORM__ arg) {
+  [[maybe_unused]] const auto __UNIFORM__ launch_a0 = reinterpret_cast<int32_t*>(uintptr_t(arg->a0));
+  [[maybe_unused]] const uint32_t __UNIFORM__ launch_gridDim_x = gridDim.x;
+  [[maybe_unused]] const uint32_t __UNIFORM__ launch_gridDim_y = gridDim.y;
+  [[maybe_unused]] const uint32_t __UNIFORM__ launch_gridDim_z = gridDim.z;
+  [[maybe_unused]] const uint32_t __UNIFORM__ launch_blockIdx_x = blockIdx.x;
+  [[maybe_unused]] const uint32_t __UNIFORM__ launch_blockIdx_y = blockIdx.y;
+  [[maybe_unused]] const uint32_t __UNIFORM__ launch_blockIdx_z = blockIdx.z;
+  const uint32_t tid = threadIdx.x, nt = blockDim.x;
+  [[maybe_unused]] auto smem = reinterpret_cast<uint8_t*>(__local_mem());
+  for (uint32_t i=tid; i<1; i+=nt) {
+    if (true) *((launch_a0+static_cast<int32_t>((uint32_t(static_cast<int32_t>(launch_blockIdx_x)) + uint32_t(static_cast<int32_t>((uint32_t(static_cast<int32_t>(launch_gridDim_x)) * uint32_t(static_cast<int32_t>((uint32_t(static_cast<int32_t>(launch_blockIdx_y)) + uint32_t(static_cast<int32_t>((uint32_t(static_cast<int32_t>(launch_gridDim_y)) * uint32_t(static_cast<int32_t>(launch_blockIdx_z))))))))))))))) = static_cast<int32_t>((uint32_t(static_cast<int32_t>((uint32_t(static_cast<int32_t>((uint32_t(static_cast<int32_t>((uint32_t(static_cast<int32_t>((uint32_t(static_cast<int32_t>(launch_blockIdx_x)) + uint32_t(static_cast<int32_t>((uint32_t(static_cast<int32_t>(launch_blockIdx_y)) * uint32_t(static_cast<int32_t>(10)))))))) + uint32_t(static_cast<int32_t>((uint32_t(static_cast<int32_t>(launch_blockIdx_z)) * uint32_t(static_cast<int32_t>(100)))))))) + uint32_t(static_cast<int32_t>((uint32_t(static_cast<int32_t>(launch_gridDim_x)) * uint32_t(static_cast<int32_t>(1000)))))))) + uint32_t(static_cast<int32_t>((uint32_t(static_cast<int32_t>(launch_gridDim_y)) * uint32_t(static_cast<int32_t>(10000)))))))) + uint32_t(static_cast<int32_t>((uint32_t(static_cast<int32_t>(launch_gridDim_z)) * uint32_t(static_cast<int32_t>(100000)))))));
+  }
+  return;
+}

@@ -1,0 +1,86 @@
+# Baseline completion with a 20-minute deadline
+
+Finished 28/28 attempts for previously incomplete cells. Full matrix: PASS=59, TIMEOUT=16.
+New attempts: PASS=12, TIMEOUT=16.
+Original valid measurements remain unchanged. New attempts use a 1200-second process deadline, including compilation where applicable.
+Existing valid rows can come from earlier runs with longer budgets; this is not a claim that all 75 cells finish within 20 minutes.
+All PASS results have full CPU reference checks. TIMEOUT has no inferred cycles.
+Cycles are timed SimX millions; attention is B=1, H=8 and causal.
+
+New T1 attention uses the selected T2 K-major kernel/tile (BN32 for D64, BN8 for D128, NRC16), with DXA disabled.
+T0 retains the original SIMT kernel/configuration. Native attention remains the unfused TCU implementation.
+A Slurm COMPLETED state also includes cleanly recorded benchmark TIMEOUTs; use the measurement status below.
+Per-attempt host times and resources are in attempts.csv. Archived scratch evidence is checked by verification.json.
+
+## gemm
+
+| Size | Native | naive / T0 | T1 | T2 | T3 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 64 | 0.086043 | 4.122386 | 0.494056 | 0.100803 | 0.105882 |
+| 128 | 0.639597 | 32.133738 | 3.801836 | 0.613762 | 0.699447 |
+| 256 | 4.967929 | 254.727770 | 29.116204 | 4.146457 | 4.695319 |
+| 512 | 39.007926 | TIMEOUT | 229.846293 | 30.399920 | 33.302349 |
+| 1024 | 354.166373 | TIMEOUT | 1839.374799 | 232.457396 | 253.874273 |
+
+## attention
+
+| Size | Native | naive / T0 | T1 | T2 | T3 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 64 / 64 | 17.377722 | 148.339878 | 10.436187 | 4.838987 | 5.025887 |
+| 128 / 64 | 62.941018 | 527.032123 | 32.867406 | 14.967291 | 16.572063 |
+| 256 / 64 | 243.929836 | TIMEOUT | 113.728525 | 51.124792 | 59.139307 |
+| 512 / 64 | TIMEOUT | TIMEOUT | 419.116336 | 186.741851 | 221.581871 |
+| 1024 / 64 | TIMEOUT | TIMEOUT | TIMEOUT | 710.554747 | 854.481247 |
+| 64 / 128 | 18.727407 | 294.676177 | 16.612775 | 6.755368 | 10.616566 |
+| 128 / 128 | 68.218267 | TIMEOUT | 55.096219 | 21.360602 | 35.254990 |
+| 256 / 128 | 262.177265 | TIMEOUT | 197.794895 | 73.962256 | 126.192734 |
+| 512 / 128 | TIMEOUT | TIMEOUT | TIMEOUT | 272.249152 | 473.688842 |
+| 1024 / 128 | TIMEOUT | TIMEOUT | TIMEOUT | 1040.594288 | 1829.749183 |
+
+# SimX host CPU scaling
+
+Raw evidence: /home/jameszhang23/CS254/Triton_2_Vortex_Compiler/experiments/runs/cpu-scaling-655144
+
+Identical archived device binaries, unchanged modeled hardware, same node/allocation.
+Current-runtime rows have three repetitions; MT rows list their verified repetition counts.
+CPU reference uses one BLAS thread. Reported seconds cover the driver launch and cleanup.
+Host CPU counts refer to separate physical cores. Device cycles are not host execution time.
+
+| Runtime | Case | Host CPUs | Repeats | Median s | Speedup vs current/1 | CPU seconds / wall | Identical results/counters |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | --- |
+| current | gemm_128 | 1 | 3 | 15.344 | 1.000 | 1.000 | True |
+| current | gemm_128 | 2 | 3 | 15.406 | 0.996 | 1.000 | True |
+| current | gemm_128 | 4 | 3 | 13.633 | 1.125 | 1.102 | True |
+| current | gemm_128 | 8 | 3 | 13.619 | 1.127 | 1.068 | True |
+| current | attention_s64_d64 | 1 | 3 | 11.688 | 1.000 | 1.000 | True |
+| current | attention_s64_d64 | 2 | 3 | 12.291 | 0.951 | 1.000 | True |
+| current | attention_s64_d64 | 4 | 3 | 11.182 | 1.045 | 1.108 | True |
+| current | attention_s64_d64 | 8 | 3 | 10.679 | 1.094 | 1.067 | True |
+| mt8 | gemm_128 | 2 | 1 | 28.184 | 0.544 | 1.803 | True |
+| mt8 | gemm_128 | 4 | 1 | 13.161 | 1.166 | 2.067 | True |
+| mt8 | gemm_128 | 8 | 1 | 13.989 | 1.097 | 1.996 | True |
+| mt8 | attention_s64_d64 | 2 | 2 | 26.651 | 0.439 | 1.790 | True |
+| mt8 | attention_s64_d64 | 4 | 1 | 10.776 | 1.085 | 2.065 | True |
+| mt8 | attention_s64_d64 | 8 | 1 | 11.879 | 0.984 | 1.999 | True |
+
+Current runtime flags, MT runtime flags, host topology, binary hashes and individual trial logs are retained with the raw evidence.
+The isolated MT build adds SIMX_MT=8 and a startup diagnostic; verified startup reports requested=8, domains=2, active=2.
+Early MT probes that loaded the existing plugin are retained in raw logs and excluded from the table.
+The current runtime at eight host CPUs gives 1.127x / 1.094x speedups on these two cases; new simulations therefore request eight CPUs.
+Verified MT probes do not establish a gain over that current eight-CPU runtime, which remains selected.
+
+{"verified": true, "attempts_complete": true, "full_timed_coverage_complete": false, "new_passed": 12, "new_timeouts": 16, "attempted_cells": 28, "passed": 59, "timeouts": 16, "total": 75, "requested_cpus_per_job": 8, "timeout_seconds": 1200, "scratch_archives_checked": 28}
+PASS: 40 complete timed/numerical results, counter/binary contracts, 12 figures and original snapshot
+Full baseline matrix: 47/75 complete; 14 not run and 14 historical timeouts
+{
+  "status": "PASS",
+  "primary_pass": 10,
+  "primary_timeout": 6,
+  "matched_speedups": 14,
+  "figures": 8,
+  "formats": 3,
+  "original_documents_byte_identical": true
+}
+sacct: error: slurm_persist_conn_open_without_init: failed to open persistent connection to host:localhost:6819: Connection refused
+sacct: error: Sending PersistInit msg: Connection refused
+sacct: error: Problem talking to the database: Connection refused

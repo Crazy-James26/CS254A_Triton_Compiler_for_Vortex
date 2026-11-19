@@ -6,9 +6,9 @@
 #SBATCH --nodelist=c00
 #SBATCH --nodes=1
 #SBATCH --ntasks=1
-#SBATCH --cpus-per-task=1
+#SBATCH --cpus-per-task=8
 #SBATCH --mem=1G
-#SBATCH --time=04:00:00
+#SBATCH --time=00:25:00
 #SBATCH --output=/home/jameszhang23/CS254/Triton_2_Vortex_Compiler/experiments/runs/opt-case-%j.log
 
 set -euo pipefail
@@ -20,4 +20,4 @@ export PYTHONPATH="$project${PYTHONPATH:+:$PYTHONPATH}"
 mkdir -p "$TMPDIR" "$TRITON_VORTEX_WORK"
 cd "$work"
 "$python" "$project/benchmarks/run.py" --build "$TRITON_VORTEX_BUILD" \
-    --scratch "$work/cases" --timeout 13800 "$@"
+    --scratch "$work/cases" --timeout 1200 "$@"

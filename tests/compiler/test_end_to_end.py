@@ -66,7 +66,7 @@ class EndToEnd(unittest.TestCase):
                 else: path.write_text(data)
                 record['artifacts'][extension] = str(path)
             source = Path(compiled.metadata.artifact_directory)
-            for name in ['kernel.elf', 'kernel.dump', 'commands.jsonl', 'tools.log', 'fp32_math.h']:
+            for name in ['kernel.elf', 'kernel.dump', 'commands.jsonl', 'tools.log', 'fp32_math.h', 'b_pack.h', 'fp16_round.h']:
                 if (source/name).exists(): shutil.copy2(source/name, logs/name)
             record['metadata'] = compiled.metadata._asdict()
             record['compilation_hash'] = compiled.hash

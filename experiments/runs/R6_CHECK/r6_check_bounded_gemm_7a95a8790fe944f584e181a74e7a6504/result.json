@@ -1,0 +1,299 @@
+{
+  "run_id": "r6_check_bounded_gemm_7a95a8790fe944f584e181a74e7a6504",
+  "phase": "R6_CHECK",
+  "workload": "bounded_gemm",
+  "implementation": "triton_t3",
+  "options": {
+    "enable_wgmma": true,
+    "enable_dxa": true,
+    "reuse_local_buffers": true,
+    "num_stages": 2,
+    "direct_b_views": true,
+    "relax_readonly_sync": true,
+    "promote_launch_args": true
+  },
+  "status": "PASS",
+  "grid": [
+    1,
+    1
+  ],
+  "signature": {
+    "a": "*fp16",
+    "b": "*fp16",
+    "c": "*fp32",
+    "M": "i32",
+    "N": "i32",
+    "K": "i32",
+    "steps": "i32",
+    "BM": "constexpr",
+    "BN": "constexpr",
+    "BK": "constexpr"
+  },
+  "constants": {
+    "BM": 16,
+    "BN": 8,
+    "BK": 64
+  },
+  "seed": 23,
+  "simulator": "simx_timed",
+  "vortex_commit": "942e381aadd9660128470dc5c0d18ad27d7e0a4b",
+  "triton_commit": "d654e0f2d91f07496454e0fcbec2a9b97df37d47",
+  "backend_commit": "98db8dc07e24353cb3f40fc250db20a49ffd0889",
+  "hw_config_hash": "ba3b1f94afaf5aec1133102ae9dd5b6ebd657a6a6e775d082e8956d0d352b851",
+  "node": "c04",
+  "job_id": "655728",
+  "output_shape": [
+    16,
+    8
+  ],
+  "input_sha256": {
+    "0": "c0eecdba36c2074c0e12c4d48c320d0aec7972acfd421fef8c91d360fc4dfb25",
+    "1": "1b3e90c54fe19d63cad64de26af61bea48560c1f4006cd3d9bc47461437f81b2",
+    "2": "8f3eb668214316f499645facb8bffcdaf140c1640d1140898c3782ccd41fa24b"
+  },
+  "performance": {
+    "device_cycles": 3710,
+    "retired_instructions": 1096,
+    "compile_time_ms": 246.93750916048884,
+    "tcu_utilization": null,
+    "dxa_utilization": null,
+    "tcu_retired_uops": 0,
+    "lsu_retired_traces": 260,
+    "dxa_transfers": 0,
+    "dxa_gmem_reads": 0,
+    "dxa_lmem_writes": 0,
+    "driver_wall_time_ms": 18.121322616934776
+  },
+  "artifacts": {
+    "ttir": "/home/jameszhang23/CS254/Triton_2_Vortex_Compiler/experiments/runs/R6_CHECK/r6_check_bounded_gemm_7a95a8790fe944f584e181a74e7a6504/bounded_gemm.ttir",
+    "vxcpp": "/home/jameszhang23/CS254/Triton_2_Vortex_Compiler/experiments/runs/R6_CHECK/r6_check_bounded_gemm_7a95a8790fe944f584e181a74e7a6504/bounded_gemm.vxcpp",
+    "llir": "/home/jameszhang23/CS254/Triton_2_Vortex_Compiler/experiments/runs/R6_CHECK/r6_check_bounded_gemm_7a95a8790fe944f584e181a74e7a6504/bounded_gemm.llir",
+    "asm": "/home/jameszhang23/CS254/Triton_2_Vortex_Compiler/experiments/runs/R6_CHECK/r6_check_bounded_gemm_7a95a8790fe944f584e181a74e7a6504/bounded_gemm.asm",
+    "vxbin": "/home/jameszhang23/CS254/Triton_2_Vortex_Compiler/experiments/runs/R6_CHECK/r6_check_bounded_gemm_7a95a8790fe944f584e181a74e7a6504/bounded_gemm.vxbin"
+  },
+  "metadata": {
+    "abi": [
+      {
+        "type": "!tt.ptr<f16>",
+        "offset": 0,
+        "bytes": 8,
+        "pointer": true
+      },
+      {
+        "type": "!tt.ptr<f16>",
+        "offset": 8,
+        "bytes": 8,
+        "pointer": true
+      },
+      {
+        "type": "!tt.ptr<f32>",
+        "offset": 16,
+        "bytes": 8,
+        "pointer": true
+      },
+      {
+        "type": "i32",
+        "offset": 24,
+        "bytes": 4,
+        "pointer": false
+      },
+      {
+        "type": "i32",
+        "offset": 28,
+        "bytes": 4,
+        "pointer": false
+      },
+      {
+        "type": "i32",
+        "offset": 32,
+        "bytes": 4,
+        "pointer": false
+      },
+      {
+        "type": "i32",
+        "offset": 36,
+        "bytes": 4,
+        "pointer": false
+      }
+    ],
+    "allowed_dot_input_precisions": [
+      "ieee"
+    ],
+    "args_size": 40,
+    "artifact_directory": "/scratch/jameszhang23/Triton_2_Vortex_Compiler/r6-check-655728/compile/compile_v5llvipl",
+    "block_threads": 16,
+    "cluster_dims": [
+      1,
+      1,
+      1
+    ],
+    "debug": false,
+    "default_dot_input_precision": "ieee",
+    "direct_b_views": true,
+    "dxa_decisions": [
+      {
+        "result": "%50",
+        "eligible": true,
+        "slot": 0,
+        "layout": "row_major"
+      },
+      {
+        "result": "%67",
+        "eligible": true,
+        "slot": 1,
+        "layout": "block_major"
+      }
+    ],
+    "dxa_descriptors": [
+      {
+        "slot": 0,
+        "argument": 0,
+        "height": {
+          "argument": 3
+        },
+        "width": {
+          "argument": 5
+        },
+        "tile": [
+          16,
+          64
+        ],
+        "element_bytes": 2,
+        "layout": "row_major",
+        "row_coordinate": "(16*uint32_t(launch_blockIdx_x))",
+        "column_coordinate": "(64*uint32_t(v_14_index))"
+      },
+      {
+        "slot": 1,
+        "argument": 1,
+        "height": {
+          "argument": 5
+        },
+        "width": {
+          "argument": 4
+        },
+        "tile": [
+          64,
+          8
+        ],
+        "element_bytes": 2,
+        "layout": "block_major",
+        "row_coordinate": "(64*uint32_t(v_14_index))",
+        "column_coordinate": "(8*uint32_t(launch_blockIdx_y))"
+      }
+    ],
+    "enable_dxa": true,
+    "enable_fast_math": false,
+    "enable_fp_fusion": true,
+    "enable_wgmma": true,
+    "hash": "5d349bb8ea05c5026586ab8a963c1277af0a2c8a466ef6aaad68e315c235f196",
+    "max_num_imprecise_acc_default": 0,
+    "name": "bounded_gemm",
+    "num_ctas": 1,
+    "num_stages": 2,
+    "num_warps": 4,
+    "pack_dot_b": false,
+    "pipelined_loops": [
+      {
+        "stages": 2,
+        "slots": [
+          0,
+          1
+        ],
+        "loop": "v_14_index"
+      }
+    ],
+    "promote_launch_args": true,
+    "relax_readonly_sync": true,
+    "reuse_local_buffers": true,
+    "sanitize_overflow": false,
+    "shared": 6656,
+    "supported_fp8_dtypes": [],
+    "target": {
+      "backend": "vortex",
+      "arch": "rv32",
+      "warp_size": 4
+    },
+    "triton_version": "3.3.1",
+    "wgmma_call_sites": 1,
+    "wgmma_formats": [
+      {
+        "nrc": 8,
+        "uops_per_warp_instruction": 16
+      }
+    ],
+    "wgmma_nrc": 8,
+    "wgmma_uops_per_warp_instruction": 16
+  },
+  "compilation_hash": "5d349bb8ea05c5026586ab8a963c1277af0a2c8a466ef6aaad68e315c235f196",
+  "correctness": {
+    "passed": true,
+    "max_abs_error": 0.0,
+    "max_rel_error": 0.0,
+    "nrmse": 0.0,
+    "atol": 0.0001,
+    "rtol": 0.0001
+  },
+  "wgmma_encoding": [
+    {
+      "address": 2147484632,
+      "word": 67178507,
+      "output_format": 0,
+      "input_format": 2,
+      "flags": 0
+    },
+    {
+      "address": 2147484668,
+      "word": 67178507,
+      "output_format": 0,
+      "input_format": 2,
+      "flags": 0
+    },
+    {
+      "address": 2147484708,
+      "word": 67178507,
+      "output_format": 0,
+      "input_format": 2,
+      "flags": 0
+    },
+    {
+      "address": 2147484744,
+      "word": 67178507,
+      "output_format": 0,
+      "input_format": 2,
+      "flags": 0
+    },
+    {
+      "address": 2147484780,
+      "word": 67178507,
+      "output_format": 0,
+      "input_format": 2,
+      "flags": 0
+    },
+    {
+      "address": 2147484824,
+      "word": 67178507,
+      "output_format": 0,
+      "input_format": 2,
+      "flags": 0
+    },
+    {
+      "address": 2147484864,
+      "word": 67178507,
+      "output_format": 0,
+      "input_format": 2,
+      "flags": 0
+    },
+    {
+      "address": 2147484916,
+      "word": 67178507,
+      "output_format": 0,
+      "input_format": 2,
+      "flags": 0
+    }
+  ],
+  "expected_probes": {
+    "tcu_retired_uops": 0,
+    "dxa_transfers": 0
+  }
+}

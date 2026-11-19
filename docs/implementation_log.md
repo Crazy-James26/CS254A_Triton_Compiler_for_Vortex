@@ -545,3 +545,502 @@ GEMM Native/T1/T2/T3 plus attention T2/T3 subset, not complete baseline coverage
 Updated the summary, final verifier and report pipeline to disclose both scopes;
 proposed R6 starts by closing the baseline gap. No new simulations or invented
 measurements were introduced by this reporting change.
+
+## Host CPU verification and 20-minute baseline completion
+
+The user requested direct verification of host CPU scaling, then eight CPUs per
+job if useful, and independent concurrent attempts for every missing or timed-out
+matrix cell with a uniform 1200-second deadline. Auditing the pinned source found
+SIMX_MT (default zero) and a domain-parallel executor; the earlier blanket claim
+that SimX cannot benefit from more CPUs was too broad. Current build stamps omit
+SIMX_MT. Controlled replay uses the exact archived T1 GEMM128 and T2 attention64x64
+binaries, one-thread BLAS, physical-core affinity and three repetitions per count.
+An isolated runtime enables SIMX_MT=8, preserving hardware settings, and logs its
+actual worker count. Trial655140 was stopped and retained while correcting the
+isolated build flags to match the existing runtime exactly apart from SIMX_MT and
+a host diagnostic; controlled job655144 supersedes it.
+
+Prepared all28 incomplete cells from the frozen75-cell coverage report: four
+GEMM T0, ten attention T1, nine attention T0 and five native attention. New records
+use phase BASELINE20 and separate reports, preserving the P0-P6 and R1-R5 evidence.
+Each completed job archives its remaining compiler evidence before removing only
+its own scratch workspace. Resource selection and measured results follow below.
+
+The current-runtime controlled trials completed three repetitions per host CPU
+count for both workloads on c04, with identical binaries, complete outputs and
+all seven device counters. Median host launch/cleanup times: T1 GEMM12815.344s
+(1 CPU),13.619s(8); T2 attention64x6411.688s(1),10.679s(8). These are modest
+1.127x and1.094x gains, so the user's conditional eight-CPU policy now applies.
+The gain is consistent with driver/async overlap and host placement even with
+one simulation executor; the experiment does not isolate those contributions. CPU utilization stays about1.07 cores in the current eight-CPU trials.
+
+Initial MT probes were found to load the existing plugin: changing LD_LIBRARY_PATH
+inside Python is too late for the dynamic loader's search path. They remain in
+the raw evidence but are excluded from the MT summary. Corrected workers re-exec
+with the runtime search path set before process startup and record actual loaded
+library paths. Verified startup is requested=8,domains=2,active=2; outputs and
+counters match. Verified MT rows currently have one or two repetitions (the
+summary records exact counts), rather than the three current-runtime repetitions.
+MT did not establish an advantage over the current eight-CPU runtime, which is
+therefore retained for baseline completion. CPU job655144 completed0:0.
+
+T1 attentionS64D64 andS64D128 passed on c03(array655157). The other26 cells were
+submitted on c00(655179),c02(655180),c03(655181),c04(655182); all request8 CPUs,1GiB
+and1200seconds per case with25-minute allocation limits. Slurm can account16
+logical CPUs for eight physical cores. The submission manifest covers28 unique
+indices exactly once; no2048 case is included. New records preserve requested
+resources, allowed CPU affinity and runtime-flags hashes.
+
+At mid-run, pending indices23,24,26 were moved from c04 to available c02 and
+index27 to c03; array655182 concurrency increased to19. Index25(native) remains
+on c04. The reroute manifest preserves these scheduler changes. All28 cases
+started; no unrelated allocation or task was changed. Historical naive attention
+S64D128 now passes with294676177 cycles after704.297seconds, within the new budget.
+
+Before the first20-minute deadlines,11 new cells passed: naive GEMM128/256;
+attention T1 S64/128/256/512,D64 and S64/128,D128; naive attention S64D128 and
+S128D64; native attention S256D128. Naive GEMM256 took1094.7seconds and native
+S256D128881.7seconds. All pass rows include full CPU-reference checks; original
+successful measurements remain retained even where their historical budget was
+longer than20minutes. The new report explicitly distinguishes those scopes.
+
+The first23 completed attempts yielded12 PASS and11 TIMEOUT, with no compiler or
+numerical failures. T1 attentionS256D128 also passed. Recorded deadlines are
+1200.005–1200.015seconds for these timeouts, with null cycles; they are not
+reported as successful just because the runner exits cleanly. All23 corresponding
+compiler archives were retained and their scratch directories removed. The last
+five rerouted large cases remain active for their full independent20-minute budgets.
+
+BASELINE20 finished all28 retries:12 PASS,16 TIMEOUT, zero NOT_RUN and no
+compiler/numerical failures. The combined matrix is59/75 PASS. All28 scratch
+archives passed checks; original P0-P6 and R1-R5 verification also passed.
+Report655217 completed its numerical/artifact checks but its optional sacct step
+could not connect to localhost:6819 on the compute host. Collected accounting
+successfully from the submission host and removed that compute-only accounting
+step from future report jobs; this was not a simulation failure.
+
+## One-hour retries requested by the user
+
+The user raised the remaining unsuccessful cases to one hour. All16 BASELINE20
+timeouts are now submitted as BASELINE60 with3600seconds per process,8 CPUs and
+1GiB per task; the allocation limit is65minutes for startup and archival cleanup.
+Array655278 covers indices0-14;655301 covers index15. Pending indices11/14 were
+routed to c02 and12 to c03; the other12 cases run on c04, with index15 on c03.
+All16 were confirmed RUNNING. Manifests preserve each preceding timeout run ID.
+No passed case is rerun. The common runner reads phase and deadline from the
+manifest and archives each job's own compiler evidence before removing scratch.
+Dependent report655311 runs after both arrays, overlays finished1-hour attempts
+on the retained20-minute matrix and checks output/counter records, deadlines and
+archives. Reports distinguish unfinished retries from their preceding20-minute
+TIMEOUTs. These1-hour runs are active, not yet measured or claimed as passing.
+
+## Five further rounds requested: R6–R10
+
+The user requested five new sequential optimization rounds after the one-hour
+baseline retries finish. Created an active R6 goal and a separate R6–R10 goal
+queue, preserving the completed R1–R5 record. R6 initially targets entry snapshots
+of ABI values/program IDs,15% lower geometric-mean T1 GEMM128/256 cycles and no
+more than5% matched T2/T3 regression, with masked/alias/observer checks. Queued
+R7–R10 targets remain hypotheses to revise after each completed round. No compiler
+change or new optimization measurement has been made before BASELINE60 finishes.
+
+The user asked whether the compiler is general or specialized. Audited the
+structural TTIR lowering, rv32/warp4 target guard, fixed16KiB allocator,
+four-warp WGMMA tile requirements and core0 counter queries. Documented the
+supported-program-subset versus unverified-hardware-portability distinction in
+reports/compiler_scope.md. This clarification does not change the requested
+five-round optimization scope or the baseline hardware model.
+
+Configuration provenance was checked in the pinned configure,VX_config.toml
+and official sgemm_tcu_wg_dxa_mcast Makefile. RV32/warp4/16KiB match defaults at
+this thread width. Sixteen resident warps, issue width4 and TCU/WGMMA/DXA enabled
+are the official native-test overrides adopted in P0, not global defaults.
+Clarified this distinction in the compiler scope report and user response.
+
+Clarified baseline provenance after the user's follow-up: naive/T0 is our SIMT
+compiler ablation, not hand-written code. Native GEMM directly compiles the pinned
+official regression kernel. Native attention is our unfused staged implementation
+with that official GEMM included for QK and PV. Both native builds explicitly
+match the experimental hardware. Documented that attention speedups include
+fusion and evaluation-order differences, and do not establish superiority over
+an equivalent optimized fused native implementation.
+
+While BASELINE60 remained live, prepared the R6 paired-comparison manifest and
+isolated archival runner. It refuses execution until BASELINE60's completed
+verification exists. Validated eight control records and their binary/input/
+hardware provenance, and checked that all sixteen proposed invocations differ
+only by the promotion flag within each pair. Python/shell syntax checks passed;
+no compiler patch, device execution or optimization submission was made yet.
+
+## BASELINE60 gate and R6 implementation
+
+BASELINE60 arrays655278/655301 and report655311 completed0:0. All16 attempts
+and archives passed verification:6 new PASS,10 TIMEOUT,65/75 total PASS. New
+passes include T1 attention S1024D64 (1603579542cycles) and S512D128
+(744706282cycles), both native S512 attention dimensions, and T0 S128D128/
+S256D64. T1 S1024D128 remains timed out. Frozen raw BASELINE20/60 records and
+combined coverage hashes are in reports/baseline60/freeze.json. All16 own
+scratch workspaces were archived and retired. No timeout has inferred cycles.
+
+Only after that gate, added opt-in promote_launch_args to VortexOptions,
+Lowerer and the benchmark CLI. Launch-field values and used program/grid IDs
+are retained in entry locals; pointer contents remain mutable and aliasable.
+Prepared18 isolated correctness checks and16 paired comparisons against the
+eight frozen selected controls. Performance gate remains15% T1 geometric-mean
+cycle reduction and at most5% regression on each matched T2/T3 case.
+
+Preflight655683 passed7 checks then stopped on my new test's scalar signature
+typo (f32 instead of Triton's fp32), before lowering. Corrected it. Preflight
+655684 then passed the new alias check but exposed an existing unused-smem
+declaration warning for a pure scalar grid kernel. Marked that declaration
+maybe_unused. Both failed attempts and archives are retained. Correctness job
+655689 reruns the full suite; array655696 depends on its success, with8 CPUs,
+1GiB and1200seconds per comparison. No performance gain is claimed yet.
+
+R6v1 finished all16 comparisons, reproducing frozen controls byte-for-byte and
+cycle-for-cycle:18 checks and unchanged tensor/DMA work passed, but T1 gain was
+only2.42%. Preserved it under experiments/snapshots/R6_v1. R6v2 also fixed nt
+from the metadata-guaranteed block thread count and assumed tid within that
+contract;18 checks and8 new candidates passed, with11.04% T1 gain, still below
+target. Preserved source/results/failed gate under R6_v2.
+
+R6v3 additionally unrolls ordinary global-load copies by4. All18 checks and8
+new candidates passed. Accepted T1 cycles: GEMM1283801836->2487937 and
+GEMM25629116204->18856509, a34.90% geometric-mean reduction. All six matched
+T2/T3 cases stayed within5% regression; tensor/DMA counts were unchanged and
+all selected archives checked. Frozen source, selected records and acceptance
+are under experiments/snapshots/R6_v3; accounting and machine evidence are in
+reports/optimization_next/R6/. No1024 performance is inferred from these probes.
+
+R6 residual: T1 instructions fell, but LSU counts and static spill/reload sites
+rose (GEMM128 static sites26/30->74/82). This suggests register pressure but
+does not quantify dynamic spills. Opened R7's explicit goal and eight frozen
+controls: direct masked A fragments in proven readonly loops,20% lower T1
+GEMM128/256 geometric mean versus R6, at most5% matched T2/T3 regression,
+unchanged tensor/DMA work and stronger intervening-write fallback tests. The
+overall five-round thread goal remains active; R8/R9/R10 and final1024 coverage
+remain required. R7 implementation has not started yet; mapping/legality audit
+is saved in docs/R7_preflight.md, including the wgmma-specific loader override.
+
+## R7 direct-A fragments
+
+Implemented opt-in direct_dot_a, deferring only rank-two FP16 loads with one
+dot-A consumer inside readonly non-nested loops. The dense fragment mapping
+comes from the pinned wgmma_context override, with raw FP16 bit packing, guarded
+aligned32-bit reads and separately masked half-load fallback. An intervening
+write probe proved that ordinary materialization is retained when the readonly
+condition is false. Both original A product and replacement source were checked.
+
+R7v1: correctness655768 passed20 methods; array655769 completed16 PASS with
+exact R6 controls/tensor/DMA work, but T1 cycles regressed2.80%. Preserved source,
+records and failed gate in experiments/snapshots/R7_v1. Per-fragment mask/alignment
+checks outweighed the lower local-memory/LSU cost.
+
+R7v2 adds a uniform full-tile guard from rectangular affine proofs, widened
+nonnegative linear origins, explicit signed32 index bounds, even row strides
+and base alignment. Full tiles bypass per-fragment predicates; all others retain
+the masked path. Preliminary21-check suite655802 passed; after adding explicit
+index-domain guards, final suite655810 also passed21 checks. Candidate array
+655812 passed all8 cases against655769's frozen controls, with all archives
+checked. T1 GEMM1282487937->1395460 and GEMM25618856509->10454988:44.23%
+geometric-mean reduction versus R6. The six T2/T3 cases kept identical cycles.
+Acceptance and machine evidence are in reports/optimization_next/R7; source and
+selected records are frozen in experiments/snapshots/R7_v2. Direct-A site/full
+path metadata, CPU outputs and independent tensor/DMA formulas were verified.
+
+Activated R8 (doc/R8_goal.md) with eight frozen R7 controls. It targets T2
+S128D128's repeated row-state max expression and redundant loop-yield snapshots,
+seeking at least10% lower cycles from20016857 with at most5% regression on the
+other seven controls. Dead-input reuse must preserve observers, and yield elision
+must exclude every carried buffer to retain parallel-copy semantics. R8 has no
+compiler patch yet; source audit/tests are specified in docs/R8_preflight.md.
+A queued R9 hypothesis (not an implementation claim) records how direct readonly
+outer Q and first-load-only K pipelining might fit full-output T3 D128 into16KiB.
+R9/R10 and all final1024 tests remain required; the overall thread goal is active.
+
+
+## R8 rejected candidates and exact conversion
+
+R8v1 caches the multiply-used row maximum in a proven dead rank-one FP32
+operand and reuses non-carried typed yield temporaries, excluding all carried
+buffers from parallel-copy elision. Suite655846 passed28 checks; array655853
+passed16 measurements with frozen control binaries/cycles and fixed tensor/DMA
+work. Target T2 S128D128 changed20016857->19771369cycles (1.23% improvement),
+below the frozen10% gate. Source/results are retained under R8_v1.
+
+Three in-place K-major B packing attempts preserved the same raw FP16 data and
+passed their numerical/observer checks, but lost performance. V2 scalar cycles
+(31 checks655889; array655890) measured24397655 target cycles; V3 grouped cycles
+(31 checks655900; array655904) measured22193444; V4 cooperative block transpose
+(34 checks655930; array655938) measured21971732. Rejected source/results are
+frozen under R8_v2/v3/v4. B repacking now has a separate opt-in flag, disabled
+for the selected row-state/conversion candidate. No performance gate was relaxed.
+
+V5 partially inlines IEEE-RNE FP32-to-FP16 conversion for half normals and tiny
+zero results, retaining the runtime fallback for remaining cases. Normal-bin
+midpoints passed245760 bit-exact comparisons;46 special/boundary cases passed
+with NaN class/sign checked. Initial655954 exposed a boolean/method name collision
+in the optional B packer; corrected enable_b_repack and retained that failure.
+Suite655955 then passed36 methods. Candidate array655956 had7 PASS and one
+GEMM256 task PREEMPTED after17seconds, not a numerical failure or timeout.
+Fresh controls655965 all8 PASS and reproduced the frozen R7 binaries/cycles.
+Target18837208cycles improved5.89%, still below10%. V5 snapshot explicitly
+retains15 PASS and1 PREEMPTED, with no inferred cycles. Recovery655980 verified
+the scheduler interruption and original invocation, archived the interrupted
+compilation and removed only its own r8-655958-3 scratch directory.
+
+V6 inlines the remaining subnormal/overflow/Inf/NaN branches with integer bit
+operations, preserving the pinned runtime's NaN sign, quiet bit and upper payload.
+It keeps the existing FP32 exponential, probability precision and correctness
+tolerance. Suite655981 adds8192 subnormal-bin boundary comparisons and2094
+special inputs including all upper NaN payloads/both signs, checked against a
+separate original-device conversion before the candidate runs. The complete
+suite has38 methods. Candidate array655983 depends on suite success and retains
+8 CPUs/1GiB/1200seconds per case. Administrative array655982 was cancelled while
+entirely pending to correct a relative manifest argument to its absolute path.
+No V6 gain or acceptance is claimed before actual measurements and verification.
+
+
+R8v6 finished38 checks and all8 candidate measurements. All frozen controls and
+work counters matched. Target18785528cycles gives6.15% improvement, still below
+the10% gate. The candidate's normal245760/subnormal8192/special2094 conversions
+all matched their references bit for bit, including original-device NaN payloads;
+__truncsfhf2 disappeared from the cast-probe disassembly. Frozen source, records
+and failed acceptance are in experiments/snapshots/R8_v6.
+
+R8v7 adds a separately gated exp normal-result path for[-87,0], retaining the
+same range-reduction arithmetic, degree-eight polynomial and evaluation order.
+Other inputs use the unchanged original vortex_exp, including NaNs, overflow,
+underflow and positives. Within this interval the existing n is always<=0 and
+>=-126; selecting z-0.5 also produces the same integer n at either signed zero.
+Suite655992 compares dense interval inputs, boundary neighbors, random broader
+inputs and special values directly against original-device output bits before
+running the rest of the40-method suite. Candidate array655993 depends on that
+success; no approximation or correctness tolerance was loosened.
+
+
+R8v7 accepted:40 checks passed, including34845 bit-exact original-device exp
+comparisons; all8 candidate measurements passed against frozen R7 controls.
+T2 S128D12820016857->14982325cycles (25.15% reduction). Other controls stayed
+within5%, with unchanged GEMM cycles and lower attention cycles. All fixed
+input/hardware/precision/tensor/DMA and archive checks passed. Source, selected
+records, acceptance and machine evidence are frozen in R8_v7. All seven R8
+attempts and their numerical/performance failures remain documented.
+
+Activated R9's concrete goal and frozen controls. T3 S128D128 still uses BO64,
+22592029cycles and1.5x T2's tensor work. Target BO128 within16KiB using proven
+outer-A streaming and first-load-only K pipelining, with distinct explicit K/V
+barrier slots. Target<=16944021cycles, no more than5% regression on seven other
+controls, T2-equivalent1179648 TCU uops, independent transfer counts and full
+CPU-checked outputs. Implementation begins only after this R8 acceptance.
+
+
+## R9 outer A and first-load pipeline
+
+Added opt-in stream_outer_a with a structural proof: all global stores must be
+in a top-level terminal epilogue, and no load/dot/loop may follow that epilogue.
+Only rank-two FP16 loads with one dot-A use at loop depth0 are deferred. Existing
+masked/raw fragment mapping and full-tile guards are reused. Live observers,
+pre-loop writes and writes after a dot inside a loop preserve the original
+materialized snapshot. No input/output no-alias assumption was introduced.
+
+Added opt-in pipeline_first_load_only. The first eligible loop load gets two
+pinned banks and real next-iteration prefetch on barrier1. Other eligible loads
+stay serial at their original operations on barrier2, leaving syncthreads slot0.
+Worker expectations now remove the Q transfer/descriptor only for requested,
+proved attention streaming; transfer counts are calculated from tile counts.
+The target uses full BO128 with identical input/probability/state precision.
+
+Initial suite656006 passed the first four checks then stopped because the new
+output-alias probe created partially overlapping NumPy views, which the runtime
+explicitly rejects. Kept that failure; changed the probe to equal-address,
+equal-byte-size FP16/FP32 views, supported by the existing runtime. Final
+suite656015 passed30 checks: eight outer-load cases,14 common masked/alias/
+observer checks, seven first-load pipeline boundaries and a full-output S23D128
+attention tail. The tail used16000 local bytes, one staged K slot, two distinct
+barrier IDs,20480 TCU uops and20 DMA transfers; full CPU output passed. Array
+656017 submits16 paired runs for eight frozen R8 controls,8CPU/1GiB/1200s each.
+No R9 performance acceptance is claimed until those measurements are verified.
+
+
+R9 accepted:30 checks and8 pairs passed. Full-output T3 S128D128 takes
+15563543cycles versus22592029 (31.11% reduction). TCU1769472->1179648 and
+DXA2432->1152 agree with independent tile formulas; local16000. All seven other
+cycles remain identical. Source/records/gate/machine evidence frozen in R9_v1.
+
+Activated R10 as the fifth new round. Targets:>=10% lower T1 GEMM128/256 cycle
+geometric mean from1395460/10454988, >=15% lower T1 S128D128 than a fresh
+pre-edit control, <=5% regressions on six T2/T3 controls, and the final45-cell
+T1/T2/T3 full-output matrix through1024. Preflight656033 measures the new T1
+attention control before R10 compiler edits. Proposed mechanisms are guarded
+paired B reads and outer-Q streaming with BN16 for T1 D128. No R10 gain is
+claimed yet, and T1 S1024D128 still needs an actual passing run.
+
+
+Pre-edit T1 S128D128 control656033 passed at40187937cycles (86166ms wall),
+16256 local bytes. Froze its binary/input/hardware/tuning before editing the
+compiler. The15% attention target is<=34159746cycles.
+
+R10v1 adds opt-in paired_b_loads for already packed, single-consumer FP16 B
+loads. A uniform rectangular full-tile/alignment/even-stride guard protects a
+32-bit memcpy load with known4-byte alignment, then splits the raw halfwords
+into the original BlockMajor locations. The existing separately masked scalar
+copy remains the fallback. No extra local buffer or pointer no-alias assumption.
+T1 attention uses R9's outer-Q path and BN16/BO128, with no DXA operations.
+
+Initial suite656036 passed19 checks, including odd/even stride tails, an odd
+starting B column, and B reading through an exact alias after a global write.
+T1 S23D128/BN16 full-output CPU check also passed with independent TCU counts.
+Final suite656037 covers35 methods, adding R9 outer-load and pipeline boundaries;
+array656038 depends on success and submits9 matched control/candidate pairs.
+No R10 performance acceptance or final1024 success is claimed yet.
+
+
+R10v1 passed35 checks and18 measurements. GEMM1281395460->987085,
+GEMM25610454988->6946261:31.45% lower geometric mean, exceeding10%.
+T1 S128D12840187937->35920264 is only10.62% lower, missing the15% gate.
+All six T2/T3 controls retained identical cycles and fixed tensor/DMA counts.
+Source/selected records/failed gate are frozen in R10_v1; the threshold stays.
+
+R10v2 adds opt-in direct_b_loads for ordinary single-consumer rank-two FP16
+B loads with N>8 and N%8=0. It materializes the load at its original operation,
+using transposed local indices to form the existing K-major WGMMA layout.
+Masks/fill values remain unchanged, and observers retain ordinary materialization.
+This avoids repeated V-to-Bstage copies without adding DXA or deferring mutable
+input reads. New four B-layout tests cover N16/N128, masked odd tails and an
+original-value observer. A T1 D64/BN32 full-output test complements D128/BN16.
+Suite656057 has40 methods; array656058 runs9 fresh matched pairs after success.
+No second-version gain is claimed before the measurements finish.
+
+
+R10v2 passed40 checks and all9 pairs: T1 GEMM geometric-mean cycles fell31.45%,
+T1 S128D12840187937->29188937 (27.37%). All six other cycles/work counts stayed
+identical. Small probes pass, but R10 remains active pending the final45-cell
+matrix. Snapshot R10_v2 retains code/records/gate. One-hour actual T1 S1024D128
+probe656076 started from this version; its compilation was confirmed complete
+before subsequent edits. It remains a separately labelled diagnostic, not an
+inferred final result. It must not be restarted just because observation yields.
+
+R10v3 additionally widens eligible rectangular FP16 copies to aligned32-bit
+reads. Row-major destinations use one32-bit memcpy store; K-major destinations
+split raw halfwords to their existing indices. Full-tile, even-stride and
+alignment proof guards both; separately masked scalar copies remain at the
+original load point for tails, odd strides and unaligned starts. This is an
+opt-in paired_fp16_loads flag, preserving all previous controls. Tests include
+all65536 FP16 bit patterns without arithmetic, odd-width/tail and shifted-column
+fallbacks, alongside existing wide-B observer and alias probes. Suite656078 has
+43 methods; array656083 depends on success and reruns9 fresh matched pairs.
+
+Added full-output element counts and output/reference hashes to new benchmark
+records. This changes retained verification metadata, not the numerical check,
+precision tolerance, compiled kernel or timed device work. Final matrix auditing
+requires those counts, fixed input hashes, selected tuning/source/hardware,
+independent TCU/DXA formulas and checked compilation archives for every cell.
+
+
+R10v3 small probes accepted:43 checks and all9 matched pairs PASS, reproducing
+frozen control binaries/cycles and fixed TCU/DXA work. T1 GEMM128987085 and
+GEMM2566946261 give31.45% lower geometric mean than1395460/10454988. T1
+S128D12840187937->16253293 gives59.56% reduction; local15232bytes. All six
+T2/T3 controls retain identical cycles. Source/records/probe gate/machine evidence
+are frozen in R10_v3. These small probes do not complete R10 or its1024 gate.
+The selected source is now frozen for the full45-cell matrix. T1 D64 uses the
+verified BN32/BO64 outer-Q/direct-B/paired-load policy, D128 uses BN16/BO128.
+
+
+Froze the final45-cell manifest with explicit per-cell selected tuning, shape,
+profile run and source hashbd302af1536d6d996bbf413a13aabe4f9f115cc29708eec8ed29e66f7d4f9e68.
+All15 shape input-hash sets agree with every frozen P6/BASELINE20/60 attempt.
+Arrays656119 (S1024D128,c04),656120 (S1024D64,c03),656121 (GEMM1024,c02),
+656122 (attention512,c04),656123 (remaining30,c04) cover exactly45 unique cells.
+Every task requests8CPUs/1GiB; large deadlines3600s, other cases1200s.
+
+A transient ReqNodeNotAvail reason held some656123 pending tasks while c04
+itself remained MIXED. Each task was rechecked immediately before updates:
+indices15–23 had already resumed and were COMPLETING, so were left unchanged;
+only still-PENDING indices24–32 had their node constraint moved to c02. Original
+array/task IDs are preserved; no running simulation or other user's task was
+cancelled or restarted. Routing evidence is in R10_final_submission.json.
+Current main report is explicitly labelled historical P6 until the final matrix
+finishes, preventing its older10/16 result from being mistaken for current scope.
+
+
+The V2-only S1024D128 diagnostic656076 was PREEMPTED after19:06, before the
+parent emitted a full-output result. Separately, final T1 S1024D64 task656120_39
+(raw job656124,c03) was PREEMPTED after11:36. These are scheduler interruptions,
+not program deadlines or numerical failures; no device cycles are inferred.
+The V3 final S1024D128 tasks and seven other initial1024 tasks kept running.
+
+The first generic archive job656199 failed before touching source scratch because
+compute-node sacct points at an unavailable localhost accounting service. Captured
+authoritative terminal accounting on the login host, validated it together with
+exact job/node preemption log markers, and updated retirement to consume that
+saved evidence on the correct node. Recovery221/222 jobs archive both originals;
+unknown original parent source hash stays null for the V2-only diagnostic, with
+its compiled code and V2 snapshot retained. Current final source remains frozen.
+
+Account association permits low,normal and defaults to normal. Slurm rejected
+QOS updates for all already-running jobs, so no active allocation/process was
+changed or restarted. New final T1 S1024D64 retry656220 uses normal on c04,
+8CPUs/1GiB/3600s, the exact frozen final source/tuning and original index39.
+Final selection prefers this retry array over the earlier interrupted attempt;
+raw history is retained. Future round/retirement wrappers now default to normal,
+reducing avoidable preemptions without changing simulated hardware or metrics.
+
+
+Recovery jobs656221(c04) and656222(c03) both completed0:0 and verified their
+compilation archives before retiring only r10-656076-0 and r10-656124-39.
+Both interrupted attempts are now explicit PREEMPTED records with null device
+cycles and no numerical pass. Final T1 S1024D64 retry656220_39 is confirmed
+RUNNING on c04/normal; the other eight final1024 allocations remain RUNNING
+with their original low QOS because Slurm disallows changing QOS after start.
+No active simulation was cancelled or restarted. Final matrix remains36/45
+verified, source frozen; nine1024 outcomes are still outstanding.
+
+
+## Final R6–R10 acceptance and delivery
+
+All45 final selected T1/T2/T3 cells completed and passed full CPU output checks,
+including every1024 shape. Final GEMM1024 T1 raw job656128 on c02 finished
+53:06/0:0 at404874013cycles. T1 S1024D128 completed763656182cycles with
+1048576 checked outputs, max abs6.2312585e-5 and1883.3s worker wall time;
+the earlier one-hour timeout remains in history with no inferred old cycles.
+
+Final report/independent audit656271 completed0:0. It checked all five round
+performance targets from raw control/candidate records, all152 accepted per-round
+correctness records, actual ELF FP16/FP32 encodings,15 independently regenerated
+input hashes, all45 output sizes/hashes and independent TCU/DXA formulas.
+Six key cells passed one warmup and three matching timed measurements. Eight
+new figure classes have PNG/PDF/SVG exports; original P6 figures/data remain.
+The combined75-cell result is66 PASS and9 historical naive/native timeouts.
+Those are explicit missing baselines, not counted toward45 selected passes.
+
+Storage audits656272/656273/656274 completed0:0 on c02/c03/c04 with no retired
+R6–R10 workspaces left. Reusable node environments and c04 report-env remain.
+R10's goal/queue and README now record completion; the proposed next matched-tile
+T3 goal is queued in R11_proposed_goal.md and has not been launched. Original
+proposal/plan bytes, rejected attempts, preemptions, failures and raw logs remain.
+
+
+## 2026-11-18 — Complete experiment report and GitHub delivery
+
+Added reports/experiment_report_zh.md covering goals, fixed hardware/software,
+P0–P6, all R1–R10 methods and measured effects, CPU scaling, 20-minute/one-hour
+retries, the full 75-cell final matrix and repository-relative evidence paths.
+The report retains negative results: T3 is slower than T2 at every selected
+shape, and final GEMM1024 T3 takes about3.3% more cycles than its R5 selection.
+No new performance measurements or RTL results were created.
+
+Reworked README.md and .gitignore for delivery, retaining raw logs, generated
+code and source snapshots while excluding external checkouts, environments,
+ordinary build/cache trees and the redundant CPU-scaling scratch runtime bundle.
+Added docs/repository_delivery.md and a portable standard-library audit at
+scripts/verify_repository.py. It checks75 cells,45 selected raw numerical/timing
+records, source/original-document hashes, five round gates and relative links.
+The measured backend/benchmark/baseline/kernel hash remains unchanged.
+
+The user authorized a first commit on main and upload to
+Crazy-James26/CS254A_Triton_Compiler_for_Vortex. Preserve existing local history.
+The requested HTTPS origin remains stored; existing SSH authentication can
+perform the initial push through a command-scoped rewrite. Build the home
+dist/ source package from the committed tree after validation.

@@ -1,0 +1,1529 @@
+
+kernel.elf:	file format elf32-littleriscv
+
+Disassembly of section .init:
+
+80000000 <_start>:
+80000000: ffff0137     	lui	sp, 0xffff0
+80000004: f14022f3     	csrr	t0, mhartid
+80000008: 00d29313     	slli	t1, t0, 0xd
+8000000c: 40610133     	sub	sp, sp, t1
+80000010: ce102df3     	csrr	s11, 0xce1
+80000014: 34002573     	csrr	a0, mscratch
+80000018: 000d80e7     	jalr	s11
+8000001c: 0000700b     	<unknown>
+80000020: 0000000b     	vx_tmc	zero
+
+Disassembly of section .text:
+
+80000024 <attention_transposed>:
+80000024: e0010113     	addi	sp, sp, -0x200
+80000028: 1e112e23     	sw	ra, 0x1fc(sp)
+8000002c: 14a12423     	sw	a0, 0x148(sp)
+80000030: 00052583     	lw	a1, 0x0(a0)
+80000034: 00852603     	lw	a2, 0x8(a0)
+80000038: 01052683     	lw	a3, 0x10(a0)
+8000003c: 01852383     	lw	t2, 0x18(a0)
+80000040: 14b12223     	sw	a1, 0x144(sp)
+80000044: 14c12023     	sw	a2, 0x140(sp)
+80000048: 12d12e23     	sw	a3, 0x13c(sp)
+8000004c: 12712c23     	sw	t2, 0x138(sp)
+80000050: cd602873     	csrr	a6, 0xcd6
+80000054: 13012a23     	sw	a6, 0x134(sp)
+80000058: cd702673     	csrr	a2, 0xcd7
+8000005c: 12c12823     	sw	a2, 0x130(sp)
+80000060: cd802ff3     	csrr	t6, 0xcd8
+80000064: 13f12623     	sw	t6, 0x12c(sp)
+80000068: cd3024f3     	csrr	s1, 0xcd3
+8000006c: cdf026f3     	csrr	a3, 0xcdf
+80000070: 7ff00713     	li	a4, 0x7ff
+80000074: 00249513     	slli	a0, s1, 0x2
+80000078: 409707b3     	sub	a5, a4, s1
+8000007c: 00a68733     	add	a4, a3, a0
+80000080: 0047d793     	srli	a5, a5, 0x4
+80000084: 00d508b3     	add	a7, a0, a3
+80000088: 00679793     	slli	a5, a5, 0x6
+8000008c: 011787b3     	add	a5, a5, a7
+80000090: 04078793     	addi	a5, a5, 0x40
+80000094: cc4028f3     	csrr	a7, tmask
+80000098: 00072023     	sw	zero, 0x0(a4)
+8000009c: 04070713     	addi	a4, a4, 0x40
+800000a0: 00f742b3     	xor	t0, a4, a5
+800000a4: 0012b293     	seqz	t0, t0
+800000a8: 0112d08b     	vx_pred_n	t0, a7
+800000ac: fe0286e3     	beqz	t0, 0x80000098 <attention_transposed+0x74>
+800000b0: cd0022f3     	csrr	t0, 0xcd0
+800000b4: cd202373     	csrr	t1, 0xcd2
+800000b8: 00a688b3     	add	a7, a3, a0
+800000bc: 00002737     	lui	a4, 0x2
+800000c0: ff8007b7     	lui	a5, 0xff800
+800000c4: 00e88eb3     	add	t4, a7, a4
+800000c8: 04070713     	addi	a4, a4, 0x40
+800000cc: 00e68e33     	add	t3, a3, a4
+800000d0: 00ae0733     	add	a4, t3, a0
+800000d4: 0062c00b     	vx_bar	t0, t1
+800000d8: 00fea023     	sw	a5, 0x0(t4)
+800000dc: 0062c00b     	vx_bar	t0, t1
+800000e0: 0ce12a23     	sw	a4, 0xd4(sp)
+800000e4: 00072023     	sw	zero, 0x0(a4)
+800000e8: 0062c00b     	vx_bar	t0, t1
+800000ec: 00481f13     	slli	t5, a6, 0x4
+800000f0: 010f0793     	addi	a5, t5, 0x10
+800000f4: 00f04463     	bgtz	a5, 0x800000fc <attention_transposed+0xd8>
+800000f8: 04c0106f     	j	0x80001144 <attention_transposed+0x1120>
+800000fc: 13f12423     	sw	t6, 0x128(sp)
+80000100: 0dd12e23     	sw	t4, 0xdc(sp)
+80000104: 01c12823     	sw	t3, 0x10(sp)
+80000108: 00712a23     	sw	t2, 0x14(sp)
+8000010c: 01112c23     	sw	a7, 0x18(sp)
+80000110: 10028393     	addi	t2, t0, 0x100
+80000114: 1007a893     	slti	a7, a5, 0x100
+80000118: 10000713     	li	a4, 0x100
+8000011c: cd102e73     	csrr	t3, 0xcd1
+80000120: 0f177733     	czero.nez	a4, a4, a7
+80000124: 0f17d7b3     	czero.eqz	a5, a5, a7
+80000128: 00861413     	slli	s0, a2, 0x8
+8000012c: 0e712223     	sw	t2, 0xe4(sp)
+80000130: 00439393     	slli	t2, t2, 0x4
+80000134: 02712223     	sw	t2, 0x24(sp)
+80000138: 0fc12623     	sw	t3, 0xec(sp)
+8000013c: 020e1863     	bnez	t3, 0x8000016c <attention_transposed+0x148>
+80000140: 00000893     	li	a7, 0x0
+80000144: 000023b7     	lui	t2, 0x2
+80000148: 80000e37     	lui	t3, 0x80000
+8000014c: 08038f93     	addi	t6, t2, 0x80
+80000150: 001e0e13     	addi	t3, t3, 0x1
+80000154: 01f68fb3     	add	t6, a3, t6
+80000158: 0e412383     	lw	t2, 0xe4(sp)
+8000015c: 01c3e38b     	<unknown>
+80000160: 02412383     	lw	t2, 0x24(sp)
+80000164: 41138fab     	vx_tex	t6, t2, a7, s0
+80000168: 060f800b     	<unknown>
+8000016c: 02012423     	sw	zero, 0x28(sp)
+80000170: 00e7e733     	or	a4, a5, a4
+80000174: 0ce12c23     	sw	a4, 0xd8(sp)
+80000178: 000037b7     	lui	a5, 0x3
+8000017c: 01c85393     	srli	t2, a6, 0x1c
+80000180: 01865e13     	srli	t3, a2, 0x18
+80000184: 01e40733     	add	a4, s0, t5
+80000188: 00c12623     	sw	a2, 0xc(sp)
+8000018c: 01061e93     	slli	t4, a2, 0x10
+80000190: 03e12023     	sw	t5, 0x20(sp)
+80000194: 00c81f13     	slli	t5, a6, 0xc
+80000198: 00349813     	slli	a6, s1, 0x3
+8000019c: 00549893     	slli	a7, s1, 0x5
+800001a0: c2ae0fb7     	lui	t6, 0xc2ae0
+800001a4: 007e03b3     	add	t2, t3, t2
+800001a8: 06812223     	sw	s0, 0x64(sp)
+800001ac: 00873e33     	sltu	t3, a4, s0
+800001b0: 01ee8eb3     	add	t4, t4, t5
+800001b4: 01168f33     	add	t5, a3, a7
+800001b8: 08478413     	addi	s0, a5, 0x84
+800001bc: 00048613     	mv	a2, s1
+800001c0: 08878493     	addi	s1, a5, 0x88
+800001c4: 08c78913     	addi	s2, a5, 0x8c
+800001c8: 09078993     	addi	s3, a5, 0x90
+800001cc: 09478a13     	addi	s4, a5, 0x94
+800001d0: 09878a93     	addi	s5, a5, 0x98
+800001d4: 09c78b13     	addi	s6, a5, 0x9c
+800001d8: 30078b93     	addi	s7, a5, 0x300
+800001dc: 30478c13     	addi	s8, a5, 0x304
+800001e0: 30878c93     	addi	s9, a5, 0x308
+800001e4: 30c78d13     	addi	s10, a5, 0x30c
+800001e8: 31078d93     	addi	s11, a5, 0x310
+800001ec: 31478093     	addi	ra, a5, 0x314
+800001f0: f00f8853     	fmv.w.x	fa6, t6
+800001f4: 31878f93     	addi	t6, a5, 0x318
+800001f8: 01c383b3     	add	t2, t2, t3
+800001fc: 31c78e13     	addi	t3, a5, 0x31c
+80000200: 008f0433     	add	s0, t5, s0
+80000204: 06812423     	sw	s0, 0x68(sp)
+80000208: 009f04b3     	add	s1, t5, s1
+8000020c: 04912623     	sw	s1, 0x4c(sp)
+80000210: 012f0933     	add	s2, t5, s2
+80000214: 05212423     	sw	s2, 0x48(sp)
+80000218: 013f09b3     	add	s3, t5, s3
+8000021c: 05312223     	sw	s3, 0x44(sp)
+80000220: 014f0a33     	add	s4, t5, s4
+80000224: 05412023     	sw	s4, 0x40(sp)
+80000228: 015f0ab3     	add	s5, t5, s5
+8000022c: 03512e23     	sw	s5, 0x3c(sp)
+80000230: 016f0b33     	add	s6, t5, s6
+80000234: 03612c23     	sw	s6, 0x38(sp)
+80000238: 017f0bb3     	add	s7, t5, s7
+8000023c: 0d712823     	sw	s7, 0xd0(sp)
+80000240: 018f0c33     	add	s8, t5, s8
+80000244: 0d812623     	sw	s8, 0xcc(sp)
+80000248: 019f0cb3     	add	s9, t5, s9
+8000024c: 0d912423     	sw	s9, 0xc8(sp)
+80000250: 01af0d33     	add	s10, t5, s10
+80000254: 0da12223     	sw	s10, 0xc4(sp)
+80000258: 01bf0db3     	add	s11, t5, s11
+8000025c: 0db12023     	sw	s11, 0xc0(sp)
+80000260: 001f00b3     	add	ra, t5, ra
+80000264: 0a112e23     	sw	ra, 0xbc(sp)
+80000268: 01ff0fb3     	add	t6, t5, t6
+8000026c: 0bf12c23     	sw	t6, 0xb8(sp)
+80000270: 01cf0e33     	add	t3, t5, t3
+80000274: 0bc12a23     	sw	t3, 0xb4(sp)
+80000278: 7f173e13     	sltiu	t3, a4, 0x7f1
+8000027c: 0e7e73b3     	czero.nez	t2, t3, t2
+80000280: 08078e13     	addi	t3, a5, 0x80
+80000284: 06087813     	andi	a6, a6, 0x60
+80000288: 01c68e33     	add	t3, a3, t3
+8000028c: 00281f13     	slli	t5, a6, 0x2
+80000290: 01ee0f33     	add	t5, t3, t5
+80000294: 0be12823     	sw	t5, 0xb0(sp)
+80000298: 011e08b3     	add	a7, t3, a7
+8000029c: 03112a23     	sw	a7, 0x34(sp)
+800002a0: 00181813     	slli	a6, a6, 0x1
+800002a4: 000048b7     	lui	a7, 0x4
+800002a8: 00161e13     	slli	t3, a2, 0x1
+800002ac: d4088f13     	addi	t5, a7, -0x2c0
+800002b0: 01ee0e33     	add	t3, t3, t5
+800002b4: 01068833     	add	a6, a3, a6
+800002b8: 01e80833     	add	a6, a6, t5
+800002bc: 0b012623     	sw	a6, 0xac(sp)
+800002c0: 01c61813     	slli	a6, a2, 0x1c
+800002c4: 01e85813     	srli	a6, a6, 0x1e
+800002c8: 00a81f13     	slli	t5, a6, 0xa
+800002cc: 01eeef33     	or	t5, t4, t5
+800002d0: 00be8eb3     	add	t4, t4, a1
+800002d4: 003efe93     	andi	t4, t4, 0x3
+800002d8: 001ebe93     	seqz	t4, t4
+800002dc: 01d3f3b3     	and	t2, t2, t4
+800002e0: 0a712423     	sw	t2, 0xa8(sp)
+800002e4: 000023b7     	lui	t2, 0x2
+800002e8: 08038393     	addi	t2, t2, 0x80
+800002ec: 2c078e93     	addi	t4, a5, 0x2c0
+800002f0: 54078f93     	addi	t6, a5, 0x540
+800002f4: 28078413     	addi	s0, a5, 0x280
+800002f8: 50078793     	addi	a5, a5, 0x500
+800002fc: e4088893     	addi	a7, a7, -0x1c0
+80000300: 07f00493     	li	s1, 0x7f
+80000304: 40c484b3     	sub	s1, s1, a2
+80000308: 007683b3     	add	t2, a3, t2
+8000030c: 0e712023     	sw	t2, 0xe0(sp)
+80000310: 01d68eb3     	add	t4, a3, t4
+80000314: 01f68fb3     	add	t6, a3, t6
+80000318: 03f12823     	sw	t6, 0x30(sp)
+8000031c: 00a683b3     	add	t2, a3, a0
+80000320: 00f387b3     	add	a5, t2, a5
+80000324: 10f12c23     	sw	a5, 0x118(sp)
+80000328: 011388b3     	add	a7, t2, a7
+8000032c: 0b112023     	sw	a7, 0xa0(sp)
+80000330: 00838bb3     	add	s7, t2, s0
+80000334: 008687b3     	add	a5, a3, s0
+80000338: 00b81813     	slli	a6, a6, 0xb
+8000033c: 0044d493     	srli	s1, s1, 0x4
+80000340: 00549893     	slli	a7, s1, 0x5
+80000344: 011e08b3     	add	a7, t3, a7
+80000348: 01c68e33     	add	t3, a3, t3
+8000034c: 09c12c23     	sw	t3, 0x98(sp)
+80000350: 00d803b3     	add	t2, a6, a3
+80000354: 00d886b3     	add	a3, a7, a3
+80000358: 12812803     	lw	a6, 0x128(sp)
+8000035c: 00781813     	slli	a6, a6, 0x7
+80000360: 05012823     	sw	a6, 0x50(sp)
+80000364: 01e588b3     	add	a7, a1, t5
+80000368: 0035f813     	andi	a6, a1, 0x3
+8000036c: f00008d3     	fmv.w.x	fa7, zero
+80000370: 00c67593     	andi	a1, a2, 0xc
+80000374: 08b12a23     	sw	a1, 0x94(sp)
+80000378: 00b765b3     	or	a1, a4, a1
+8000037c: 04b12c23     	sw	a1, 0x58(sp)
+80000380: 00365593     	srli	a1, a2, 0x3
+80000384: 00259713     	slli	a4, a1, 0x2
+80000388: 02012e03     	lw	t3, 0x20(sp)
+8000038c: 01c585b3     	add	a1, a1, t3
+80000390: 08b12823     	sw	a1, 0x90(sp)
+80000394: 800005b7     	lui	a1, 0x80000
+80000398: 00158593     	addi	a1, a1, 0x1
+8000039c: 06b12023     	sw	a1, 0x60(sp)
+800003a0: ff800a37     	lui	s4, 0xff800
+800003a4: f00a0e53     	fmv.w.x	ft8, s4
+800003a8: bf000d37     	lui	s10, 0xbf000
+800003ac: f00d0ed3     	fmv.w.x	ft9, s10
+800003b0: 3f0000b7     	lui	ra, 0x3f000
+800003b4: f0008f53     	fmv.w.x	ft10, ra
+800003b8: 08001c37     	lui	s8, 0x8001
+800003bc: fffc0c13     	addi	s8, s8, -0x1
+800003c0: 07812623     	sw	s8, 0x6c(sp)
+800003c4: 330005b7     	lui	a1, 0x33000
+800003c8: 00158993     	addi	s3, a1, 0x1
+800003cc: 000085b7     	lui	a1, 0x8
+800003d0: e0058593     	addi	a1, a1, -0x200
+800003d4: 0eb12a23     	sw	a1, 0xf4(sp)
+800003d8: 01f00593     	li	a1, 0x1f
+800003dc: 00a59593     	slli	a1, a1, 0xa
+800003e0: 0eb12823     	sw	a1, 0xf0(sp)
+800003e4: 00100593     	li	a1, 0x1
+800003e8: 00b59a93     	slli	s5, a1, 0xb
+800003ec: 20028593     	addi	a1, t0, 0x200
+800003f0: 0eb12423     	sw	a1, 0xe8(sp)
+800003f4: 00459593     	slli	a1, a1, 0x4
+800003f8: 00158593     	addi	a1, a1, 0x1
+800003fc: 02b12623     	sw	a1, 0x2c(sp)
+80000400: 00649493     	slli	s1, s1, 0x6
+80000404: 00a484b3     	add	s1, s1, a0
+80000408: 0bd12223     	sw	t4, 0xa4(sp)
+8000040c: 00ae8eb3     	add	t4, t4, a0
+80000410: 11d12a23     	sw	t4, 0x114(sp)
+80000414: 00a78533     	add	a0, a5, a0
+80000418: 00e78733     	add	a4, a5, a4
+8000041c: 08e12223     	sw	a4, 0x84(sp)
+80000420: 0d812583     	lw	a1, 0xd8(sp)
+80000424: 009784b3     	add	s1, a5, s1
+80000428: 2c078713     	addi	a4, a5, 0x2c0
+8000042c: 08e12023     	sw	a4, 0x80(sp)
+80000430: 08050513     	addi	a0, a0, 0x80
+80000434: 10a12823     	sw	a0, 0x110(sp)
+80000438: 40038513     	addi	a0, t2, 0x400
+8000043c: 06a12e23     	sw	a0, 0x7c(sp)
+80000440: 0c048f13     	addi	t5, s1, 0xc0
+80000444: 02068493     	addi	s1, a3, 0x20
+80000448: 00767513     	andi	a0, a2, 0x7
+8000044c: 06a12c23     	sw	a0, 0x78(sp)
+80000450: 00c12e23     	sw	a2, 0x1c(sp)
+80000454: 01c66db3     	or	s11, a2, t3
+80000458: cc402573     	csrr	a0, tmask
+8000045c: 06a12823     	sw	a0, 0x70(sp)
+80000460: 07800f93     	li	t6, 0x78
+80000464: 05112e23     	sw	a7, 0x5c(sp)
+80000468: 20888513     	addi	a0, a7, 0x208
+8000046c: 04a12a23     	sw	a0, 0x54(sp)
+80000470: 02812403     	lw	s0, 0x28(sp)
+80000474: 00040713     	mv	a4, s0
+80000478: 0dc12c03     	lw	s8, 0xdc(sp)
+8000047c: 09712e23     	sw	s7, 0x9c(sp)
+80000480: 09312623     	sw	s3, 0x8c(sp)
+80000484: 09512423     	sw	s5, 0x88(sp)
+80000488: 07b12a23     	sw	s11, 0x74(sp)
+8000048c: 12912223     	sw	s1, 0x124(sp)
+80000490: 0e412503     	lw	a0, 0xe4(sp)
+80000494: 0065400b     	vx_bar	a0, t1
+80000498: 00840793     	addi	a5, s0, 0x8
+8000049c: 00b7b5b3     	sltu	a1, a5, a1
+800004a0: 0015a50b     	vx_split_n	a0, a1
+800004a4: 04058463     	beqz	a1, 0x800004ec <attention_transposed+0x4c8>
+800004a8: 0ec12583     	lw	a1, 0xec(sp)
+800004ac: 04059063     	bnez	a1, 0x800004ec <attention_transposed+0x4c8>
+800004b0: fff44593     	not	a1, s0
+800004b4: 06412603     	lw	a2, 0x64(sp)
+800004b8: 00c78633     	add	a2, a5, a2
+800004bc: 0085f593     	andi	a1, a1, 0x8
+800004c0: 00859593     	slli	a1, a1, 0x8
+800004c4: 0e012f83     	lw	t6, 0xe0(sp)
+800004c8: 00bf8fb3     	add	t6, t6, a1
+800004cc: 0e412583     	lw	a1, 0xe4(sp)
+800004d0: 06012683     	lw	a3, 0x60(sp)
+800004d4: 00d5e58b     	<unknown>
+800004d8: 02412583     	lw	a1, 0x24(sp)
+800004dc: 02812683     	lw	a3, 0x28(sp)
+800004e0: 60d58fab     	vx_tex	t6, a1, a3, a2
+800004e4: 060f800b     	<unknown>
+800004e8: 07800f93     	li	t6, 0x78
+800004ec: 10f12423     	sw	a5, 0x108(sp)
+800004f0: 10e12623     	sw	a4, 0x10c(sp)
+800004f4: 01f71713     	slli	a4, a4, 0x1f
+800004f8: 01475713     	srli	a4, a4, 0x14
+800004fc: 0005300b     	vx_join	a0
+80000500: cc0027f3     	csrr	a5, tid
+80000504: fc302573     	csrr	a0, ng
+80000508: 0017d393     	srli	t2, a5, 0x1
+8000050c: 0017f693     	andi	a3, a5, 0x1
+80000510: 00839593     	slli	a1, t2, 0x8
+80000514: 0a812603     	lw	a2, 0xa8(sp)
+80000518: 10712e23     	sw	t2, 0x11c(sp)
+8000051c: 0e812c23     	sw	s0, 0xf8(sp)
+80000520: 06060c63     	beqz	a2, 0x80000598 <attention_transposed+0x574>
+80000524: 0e012603     	lw	a2, 0xe0(sp)
+80000528: 00e60633     	add	a2, a2, a4
+8000052c: 40a60633     	sub	a2, a2, a0
+80000530: 00269513     	slli	a0, a3, 0x2
+80000534: 00a5e533     	or	a0, a1, a0
+80000538: 05412703     	lw	a4, 0x54(sp)
+8000053c: 00a70733     	add	a4, a4, a0
+80000540: ff800893     	li	a7, -0x8
+80000544: 21188053     	fmv.s	ft0, fa7
+80000548: 211880d3     	fmv.s	ft1, fa7
+8000054c: 21188153     	fmv.s	ft2, fa7
+80000550: 211881d3     	fmv.s	ft3, fa7
+80000554: 21188253     	fmv.s	ft4, fa7
+80000558: 211882d3     	fmv.s	ft5, fa7
+8000055c: 21188353     	fmv.s	ft6, fa7
+80000560: 211883d3     	fmv.s	ft7, fa7
+80000564: 01000537     	lui	a0, 0x1000
+80000568: df872c07     	flw	fs8, -0x208(a4)
+8000056c: e0072c87     	flw	fs9, -0x200(a4)
+80000570: ff872d07     	flw	fs10, -0x8(a4)
+80000574: 00072d87     	flw	fs11, 0x0(a4)
+80000578: 00a665b3     	or	a1, a2, a0
+8000057c: 0401100b     	<unknown>
+80000580: 0062c00b     	vx_bar	t0, t1
+80000584: 00888893     	addi	a7, a7, 0x8
+80000588: 01060613     	addi	a2, a2, 0x10
+8000058c: 01070713     	addi	a4, a4, 0x10
+80000590: fdf8ece3     	bltu	a7, t6, 0x80000568 <attention_transposed+0x544>
+80000594: 1980006f     	j	0x8000072c <attention_transposed+0x708>
+80000598: 000b8c93     	mv	s9, s7
+8000059c: 07800b93     	li	s7, 0x78
+800005a0: 05812e03     	lw	t3, 0x58(sp)
+800005a4: 007e0e33     	add	t3, t3, t2
+800005a8: 0e012883     	lw	a7, 0xe0(sp)
+800005ac: 00e88733     	add	a4, a7, a4
+800005b0: 00269e93     	slli	t4, a3, 0x2
+800005b4: f0000053     	fmv.w.x	ft0, zero
+800005b8: 40a708b3     	sub	a7, a4, a0
+800005bc: ff800393     	li	t2, -0x8
+800005c0: 01d5efb3     	or	t6, a1, t4
+800005c4: 002e0e93     	addi	t4, t3, 0x2
+800005c8: 05c12503     	lw	a0, 0x5c(sp)
+800005cc: 01f50fb3     	add	t6, a0, t6
+800005d0: 015e2b33     	slt	s6, t3, s5
+800005d4: 200000d3     	fmv.s	ft1, ft0
+800005d8: 20000153     	fmv.s	ft2, ft0
+800005dc: 200001d3     	fmv.s	ft3, ft0
+800005e0: 20000253     	fmv.s	ft4, ft0
+800005e4: 200002d3     	fmv.s	ft5, ft0
+800005e8: 20000353     	fmv.s	ft6, ft0
+800005ec: 200003d3     	fmv.s	ft7, ft0
+800005f0: 0340006f     	j	0x80000624 <attention_transposed+0x600>
+800005f4: 0009300b     	vx_join	s2
+800005f8: 00a46533     	or	a0, s0, a0
+800005fc: f0050dd3     	fmv.w.x	fs11, a0
+80000600: 000e300b     	vx_join	t3
+80000604: 00c88533     	add	a0, a7, a2
+80000608: 010005b7     	lui	a1, 0x1000
+8000060c: 00b565b3     	or	a1, a0, a1
+80000610: 0401100b     	<unknown>
+80000614: 0062c00b     	vx_bar	t0, t1
+80000618: 00838393     	addi	t2, t2, 0x8
+8000061c: 01060613     	addi	a2, a2, 0x10
+80000620: 1173f063     	bgeu	t2, s7, 0x80000720 <attention_transposed+0x6fc>
+80000624: 00000e13     	li	t3, 0x0
+80000628: 001b270b     	vx_split_n	a4, s6
+8000062c: 00cf85b3     	add	a1, t6, a2
+80000630: 000b0663     	beqz	s6, 0x8000063c <attention_transposed+0x618>
+80000634: 02080663     	beqz	a6, 0x80000660 <attention_transposed+0x63c>
+80000638: 0005de03     	lhu	t3, 0x0(a1)
+8000063c: 00000513     	li	a0, 0x0
+80000640: 001b240b     	vx_split_n	s0, s6
+80000644: 000b0663     	beqz	s6, 0x80000650 <attention_transposed+0x62c>
+80000648: 00259503     	lh	a0, 0x2(a1)
+8000064c: 01051513     	slli	a0, a0, 0x10
+80000650: 0004300b     	vx_join	s0
+80000654: 01c56533     	or	a0, a0, t3
+80000658: f0050c53     	fmv.w.x	fs8, a0
+8000065c: 0080006f     	j	0x80000664 <attention_transposed+0x640>
+80000660: 0005ac07     	flw	fs8, 0x0(a1)
+80000664: 0007300b     	vx_join	a4
+80000668: 00000513     	li	a0, 0x0
+8000066c: 001b270b     	vx_split_n	a4, s6
+80000670: 000b0663     	beqz	s6, 0x8000067c <attention_transposed+0x658>
+80000674: 02080663     	beqz	a6, 0x800006a0 <attention_transposed+0x67c>
+80000678: 0085d503     	lhu	a0, 0x8(a1)
+8000067c: 00000e13     	li	t3, 0x0
+80000680: 001b240b     	vx_split_n	s0, s6
+80000684: 000b0663     	beqz	s6, 0x80000690 <attention_transposed+0x66c>
+80000688: 00a59e03     	lh	t3, 0xa(a1)
+8000068c: 010e1e13     	slli	t3, t3, 0x10
+80000690: 0004300b     	vx_join	s0
+80000694: 00ae6533     	or	a0, t3, a0
+80000698: f0050cd3     	fmv.w.x	fs9, a0
+8000069c: 0080006f     	j	0x800006a4 <attention_transposed+0x680>
+800006a0: 0085ac87     	flw	fs9, 0x8(a1)
+800006a4: 0007300b     	vx_join	a4
+800006a8: 00000513     	li	a0, 0x0
+800006ac: 015ea733     	slt	a4, t4, s5
+800006b0: 00172e0b     	vx_split_n	t3, a4
+800006b4: 00070663     	beqz	a4, 0x800006c0 <attention_transposed+0x69c>
+800006b8: 02080663     	beqz	a6, 0x800006e4 <attention_transposed+0x6c0>
+800006bc: 2005d503     	lhu	a0, 0x200(a1)
+800006c0: 00000413     	li	s0, 0x0
+800006c4: 0017290b     	vx_split_n	s2, a4
+800006c8: 00070663     	beqz	a4, 0x800006d4 <attention_transposed+0x6b0>
+800006cc: 20259403     	lh	s0, 0x202(a1)
+800006d0: 01041413     	slli	s0, s0, 0x10
+800006d4: 0009300b     	vx_join	s2
+800006d8: 00a46533     	or	a0, s0, a0
+800006dc: f0050d53     	fmv.w.x	fs10, a0
+800006e0: 0080006f     	j	0x800006e8 <attention_transposed+0x6c4>
+800006e4: 2005ad07     	flw	fs10, 0x200(a1)
+800006e8: 000e300b     	vx_join	t3
+800006ec: 00000513     	li	a0, 0x0
+800006f0: 00172e0b     	vx_split_n	t3, a4
+800006f4: 00070663     	beqz	a4, 0x80000700 <attention_transposed+0x6dc>
+800006f8: 02080063     	beqz	a6, 0x80000718 <attention_transposed+0x6f4>
+800006fc: 2085d503     	lhu	a0, 0x208(a1)
+80000700: 00000413     	li	s0, 0x0
+80000704: 0017290b     	vx_split_n	s2, a4
+80000708: ee0706e3     	beqz	a4, 0x800005f4 <attention_transposed+0x5d0>
+8000070c: 20a59403     	lh	s0, 0x20a(a1)
+80000710: 01041413     	slli	s0, s0, 0x10
+80000714: ee1ff06f     	j	0x800005f4 <attention_transposed+0x5d0>
+80000718: 2085ad87     	flw	fs11, 0x208(a1)
+8000071c: ee5ff06f     	j	0x80000600 <attention_transposed+0x5dc>
+80000720: 000c8b93     	mv	s7, s9
+80000724: 11c12383     	lw	t2, 0x11c(sp)
+80000728: 0f812403     	lw	s0, 0xf8(sp)
+8000072c: 00539513     	slli	a0, t2, 0x5
+80000730: 00269693     	slli	a3, a3, 0x2
+80000734: 0b012583     	lw	a1, 0xb0(sp)
+80000738: 00a58533     	add	a0, a1, a0
+8000073c: 10d12223     	sw	a3, 0x104(sp)
+80000740: 00d50533     	add	a0, a0, a3
+80000744: 00052027     	fsw	ft0, 0x0(a0)
+80000748: 00252427     	fsw	ft2, 0x8(a0)
+8000074c: 00452827     	fsw	ft4, 0x10(a0)
+80000750: 00652c27     	fsw	ft6, 0x18(a0)
+80000754: 04152027     	fsw	ft1, 0x40(a0)
+80000758: 04352427     	fsw	ft3, 0x48(a0)
+8000075c: 04552827     	fsw	ft5, 0x50(a0)
+80000760: 04752c27     	fsw	ft7, 0x58(a0)
+80000764: 0062c00b     	vx_bar	t0, t1
+80000768: 008da5b3     	slt	a1, s11, s0
+8000076c: 0005a50b     	vx_split	a0, a1
+80000770: 00001f97     	auipc	t6, 0x1
+80000774: 21ce07d3     	fmv.s	fa5, ft8
+80000778: 00059a63     	bnez	a1, 0x8000078c <attention_transposed+0x768>
+8000077c: 03412583     	lw	a1, 0x34(sp)
+80000780: 0005a787     	flw	fa5, 0x0(a1)
+80000784: a60fa707     	flw	fa4, -0x5a0(t6)
+80000788: 10e7f7d3     	fmul.s	fa5, fa5, fa4
+8000078c: 00179793     	slli	a5, a5, 0x1
+80000790: 00339393     	slli	t2, t2, 0x3
+80000794: 10712023     	sw	t2, 0x100(sp)
+80000798: 0027f793     	andi	a5, a5, 0x2
+8000079c: 0ef12e23     	sw	a5, 0xfc(sp)
+800007a0: 0005300b     	vx_join	a0
+800007a4: 01b425b3     	slt	a1, s0, s11
+800007a8: 0015a50b     	vx_split_n	a0, a1
+800007ac: 21ce06d3     	fmv.s	fa3, ft8
+800007b0: 00058a63     	beqz	a1, 0x800007c4 <attention_transposed+0x7a0>
+800007b4: 06812583     	lw	a1, 0x68(sp)
+800007b8: 0005a707     	flw	fa4, 0x0(a1)
+800007bc: a60fa687     	flw	fa3, -0x5a0(t6)
+800007c0: 10d776d3     	fmul.s	fa3, fa4, fa3
+800007c4: 0005300b     	vx_join	a0
+800007c8: 00240513     	addi	a0, s0, 0x2
+800007cc: 00ada5b3     	slt	a1, s11, a0
+800007d0: 0005a50b     	vx_split	a0, a1
+800007d4: 21ce0753     	fmv.s	fa4, ft8
+800007d8: 00059a63     	bnez	a1, 0x800007ec <attention_transposed+0x7c8>
+800007dc: 04c12583     	lw	a1, 0x4c(sp)
+800007e0: 0005a707     	flw	fa4, 0x0(a1)
+800007e4: a60fa607     	flw	fa2, -0x5a0(t6)
+800007e8: 10c77753     	fmul.s	fa4, fa4, fa2
+800007ec: 28d796d3     	fmax.s	fa3, fa5, fa3
+800007f0: 0005300b     	vx_join	a0
+800007f4: 00340513     	addi	a0, s0, 0x3
+800007f8: 00ada5b3     	slt	a1, s11, a0
+800007fc: 0005a50b     	vx_split	a0, a1
+80000800: 21ce07d3     	fmv.s	fa5, ft8
+80000804: 00059a63     	bnez	a1, 0x80000818 <attention_transposed+0x7f4>
+80000808: 04812583     	lw	a1, 0x48(sp)
+8000080c: 0005a787     	flw	fa5, 0x0(a1)
+80000810: a60fa607     	flw	fa2, -0x5a0(t6)
+80000814: 10c7f7d3     	fmul.s	fa5, fa5, fa2
+80000818: 28e696d3     	fmax.s	fa3, fa3, fa4
+8000081c: 0005300b     	vx_join	a0
+80000820: 00440513     	addi	a0, s0, 0x4
+80000824: 00ada5b3     	slt	a1, s11, a0
+80000828: 0005a50b     	vx_split	a0, a1
+8000082c: 21ce0753     	fmv.s	fa4, ft8
+80000830: 00059a63     	bnez	a1, 0x80000844 <attention_transposed+0x820>
+80000834: 04412583     	lw	a1, 0x44(sp)
+80000838: 0005a707     	flw	fa4, 0x0(a1)
+8000083c: a60fa607     	flw	fa2, -0x5a0(t6)
+80000840: 10c77753     	fmul.s	fa4, fa4, fa2
+80000844: 28f696d3     	fmax.s	fa3, fa3, fa5
+80000848: 0005300b     	vx_join	a0
+8000084c: 00540513     	addi	a0, s0, 0x5
+80000850: 00ada5b3     	slt	a1, s11, a0
+80000854: 0005a50b     	vx_split	a0, a1
+80000858: 21ce07d3     	fmv.s	fa5, ft8
+8000085c: 00059a63     	bnez	a1, 0x80000870 <attention_transposed+0x84c>
+80000860: 04012583     	lw	a1, 0x40(sp)
+80000864: 0005a787     	flw	fa5, 0x0(a1)
+80000868: a60fa607     	flw	fa2, -0x5a0(t6)
+8000086c: 10c7f7d3     	fmul.s	fa5, fa5, fa2
+80000870: 28e696d3     	fmax.s	fa3, fa3, fa4
+80000874: 0005300b     	vx_join	a0
+80000878: 00640513     	addi	a0, s0, 0x6
+8000087c: 00ada5b3     	slt	a1, s11, a0
+80000880: 0005a50b     	vx_split	a0, a1
+80000884: 21ce0753     	fmv.s	fa4, ft8
+80000888: 00059a63     	bnez	a1, 0x8000089c <attention_transposed+0x878>
+8000088c: 03c12583     	lw	a1, 0x3c(sp)
+80000890: 0005a707     	flw	fa4, 0x0(a1)
+80000894: a60fa607     	flw	fa2, -0x5a0(t6)
+80000898: 10c77753     	fmul.s	fa4, fa4, fa2
+8000089c: 28f697d3     	fmax.s	fa5, fa3, fa5
+800008a0: 0005300b     	vx_join	a0
+800008a4: 00740513     	addi	a0, s0, 0x7
+800008a8: 00ada5b3     	slt	a1, s11, a0
+800008ac: 0005a50b     	vx_split	a0, a1
+800008b0: 21ce06d3     	fmv.s	fa3, ft8
+800008b4: 00059a63     	bnez	a1, 0x800008c8 <attention_transposed+0x8a4>
+800008b8: 03812583     	lw	a1, 0x38(sp)
+800008bc: 0005a687     	flw	fa3, 0x0(a1)
+800008c0: a60fa607     	flw	fa2, -0x5a0(t6)
+800008c4: 10c6f6d3     	fmul.s	fa3, fa3, fa2
+800008c8: 28e797d3     	fmax.s	fa5, fa5, fa4
+800008cc: 0005300b     	vx_join	a0
+800008d0: 28d797d3     	fmax.s	fa5, fa5, fa3
+800008d4: 00001517     	auipc	a0, 0x1
+800008d8: 12a12423     	sw	a0, 0x128(sp)
+800008dc: 00001517     	auipc	a0, 0x1
+800008e0: 12a12023     	sw	a0, 0x120(sp)
+800008e4: 00001e97     	auipc	t4, 0x1
+800008e8: 00001897     	auipc	a7, 0x1
+800008ec: 00001797     	auipc	a5, 0x1
+800008f0: 00fba027     	fsw	fa5, 0x0(s7)
+800008f4: 0062c00b     	vx_bar	t0, t1
+800008f8: 000c2787     	flw	fa5, 0x0(s8)
+800008fc: 000ba707     	flw	fa4, 0x0(s7)
+80000900: 00001d97     	auipc	s11, 0x1
+80000904: 00001397     	auipc	t2, 0x1
+80000908: 00001697     	auipc	a3, 0x1
+8000090c: 28e797d3     	fmax.s	fa5, fa5, fa4
+80000910: 00fba027     	fsw	fa5, 0x0(s7)
+80000914: 0062c00b     	vx_bar	t0, t1
+80000918: 000c2787     	flw	fa5, 0x0(s8)
+8000091c: 000ba707     	flw	fa4, 0x0(s7)
+80000920: 00001597     	auipc	a1, 0x1
+80000924: 00001617     	auipc	a2, 0x1
+80000928: 00001b17     	auipc	s6, 0x1
+8000092c: 08e7f753     	fsub.s	fa4, fa5, fa4
+80000930: a0e80553     	fle.s	a0, fa6, fa4
+80000934: a1170753     	fle.s	a4, fa4, fa7
+80000938: 00e57533     	and	a0, a0, a4
+8000093c: 0015270b     	vx_split_n	a4, a0
+80000940: 3f800e37     	lui	t3, 0x3f800
+80000944: f00e07d3     	fmv.w.x	fa5, t3
+80000948: 06050863     	beqz	a0, 0x800009b8 <attention_transposed+0x994>
+8000094c: 8f8ea687     	flw	fa3, -0x708(t4)
+80000950: 8f88a607     	flw	fa2, -0x708(a7)
+80000954: 8f87a587     	flw	fa1, -0x708(a5)
+80000958: 8e8da507     	flw	fa0, -0x718(s11)
+8000095c: e8d776c3     	fmadd.s	fa3, fa4, fa3, ft9
+80000960: c0069553     	fcvt.w.s	a0, fa3, rtz
+80000964: d00576d3     	fcvt.s.w	fa3, a0
+80000968: 70c6f743     	fmadd.s	fa4, fa3, fa2, fa4
+8000096c: 8e83a607     	flw	fa2, -0x718(t2)
+80000970: 70b6f743     	fmadd.s	fa4, fa3, fa1, fa4
+80000974: 8e86a687     	flw	fa3, -0x718(a3)
+80000978: 8d45a587     	flw	fa1, -0x72c(a1)
+8000097c: 50c77643     	fmadd.s	fa2, fa4, fa2, fa0
+80000980: 8d462507     	flw	fa0, -0x72c(a2)
+80000984: 68c776c3     	fmadd.s	fa3, fa4, fa2, fa3
+80000988: 58d776c3     	fmadd.s	fa3, fa4, fa3, fa1
+8000098c: 8d4b2607     	flw	fa2, -0x72c(s6)
+80000990: 50d776c3     	fmadd.s	fa3, fa4, fa3, fa0
+80000994: 01751513     	slli	a0, a0, 0x17
+80000998: 01c50533     	add	a0, a0, t3
+8000099c: 60d776c3     	fmadd.s	fa3, fa4, fa3, fa2
+800009a0: f0d776c3     	fmadd.s	fa3, fa4, fa3, ft10
+800009a4: 78d776c3     	fmadd.s	fa3, fa4, fa3, fa5
+800009a8: 78d77743     	fmadd.s	fa4, fa4, fa3, fa5
+800009ac: f00506d3     	fmv.w.x	fa3, a0
+800009b0: 10d77753     	fmul.s	fa4, fa4, fa3
+800009b4: 1500006f     	j	0x80000b04 <attention_transposed+0xae0>
+800009b8: a0e72553     	feq.s	a0, fa4, fa4
+800009bc: 00154513     	xori	a0, a0, 0x1
+800009c0: 00052e0b     	vx_split	t3, a0
+800009c4: 12051e63     	bnez	a0, 0x80000b00 <attention_transposed+0xadc>
+800009c8: 12812503     	lw	a0, 0x128(sp)
+800009cc: 90052607     	flw	fa2, -0x700(a0)
+800009d0: 7f800537     	lui	a0, 0x7f800
+800009d4: f00506d3     	fmv.w.x	fa3, a0
+800009d8: a0e61553     	flt.s	a0, fa2, fa4
+800009dc: 0005290b     	vx_split	s2, a0
+800009e0: 10051c63     	bnez	a0, 0x80000af8 <attention_transposed+0xad4>
+800009e4: 12012503     	lw	a0, 0x120(sp)
+800009e8: 8fc52687     	flw	fa3, -0x704(a0)
+800009ec: a0d71553     	flt.s	a0, fa4, fa3
+800009f0: 0005298b     	vx_split	s3, a0
+800009f4: f00006d3     	fmv.w.x	fa3, zero
+800009f8: 0e051e63     	bnez	a0, 0x80000af4 <attention_transposed+0xad0>
+800009fc: 3f800bb7     	lui	s7, 0x3f800
+80000a00: 8f8ea687     	flw	fa3, -0x708(t4)
+80000a04: 10d776d3     	fmul.s	fa3, fa4, fa3
+80000a08: f0000653     	fmv.w.x	fa2, zero
+80000a0c: a0d60553     	fle.s	a0, fa2, fa3
+80000a10: 00054533     	xor	a0, a0, zero
+80000a14: 00a03533     	snez	a0, a0
+80000a18: 0005240b     	vx_split	s0, a0
+80000a1c: 21ef0653     	fmv.s	fa2, ft10
+80000a20: 00051463     	bnez	a0, 0x80000a28 <attention_transposed+0xa04>
+80000a24: 21de8653     	fmv.s	fa2, ft9
+80000a28: 00c6f6d3     	fadd.s	fa3, fa3, fa2
+80000a2c: 8f88a607     	flw	fa2, -0x708(a7)
+80000a30: 8f87a587     	flw	fa1, -0x708(a5)
+80000a34: 8e8da507     	flw	fa0, -0x718(s11)
+80000a38: 8e83a007     	flw	ft0, -0x718(t2)
+80000a3c: c0069ad3     	fcvt.w.s	s5, fa3, rtz
+80000a40: d00af6d3     	fcvt.s.w	fa3, s5
+80000a44: 70c6f743     	fmadd.s	fa4, fa3, fa2, fa4
+80000a48: 8e86a607     	flw	fa2, -0x718(a3)
+80000a4c: 70b6f743     	fmadd.s	fa4, fa3, fa1, fa4
+80000a50: 8d45a687     	flw	fa3, -0x72c(a1)
+80000a54: 8d462587     	flw	fa1, -0x72c(a2)
+80000a58: 50077543     	fmadd.s	fa0, fa4, ft0, fa0
+80000a5c: 60a77643     	fmadd.s	fa2, fa4, fa0, fa2
+80000a60: 68c776c3     	fmadd.s	fa3, fa4, fa2, fa3
+80000a64: 58d776c3     	fmadd.s	fa3, fa4, fa3, fa1
+80000a68: 8d4b2607     	flw	fa2, -0x72c(s6)
+80000a6c: 0004300b     	vx_join	s0
+80000a70: 080aa513     	slti	a0, s5, 0x80
+80000a74: 00154513     	xori	a0, a0, 0x1
+80000a78: 60d776c3     	fmadd.s	fa3, fa4, fa3, fa2
+80000a7c: f0d776c3     	fmadd.s	fa3, fa4, fa3, ft10
+80000a80: 78d776c3     	fmadd.s	fa3, fa4, fa3, fa5
+80000a84: 78d77743     	fmadd.s	fa4, fa4, fa3, fa5
+80000a88: 00152a0b     	vx_split_n	s4, a0
+80000a8c: 00050e63     	beqz	a0, 0x80000aa8 <attention_transposed+0xa84>
+80000a90: 7f000537     	lui	a0, 0x7f000
+80000a94: f00506d3     	fmv.w.x	fa3, a0
+80000a98: 10d77753     	fmul.s	fa4, fa4, fa3
+80000a9c: 00e776d3     	fadd.s	fa3, fa4, fa4
+80000aa0: 0f812403     	lw	s0, 0xf8(sp)
+80000aa4: 0480006f     	j	0x80000aec <attention_transposed+0xac8>
+80000aa8: f82aa413     	slti	s0, s5, -0x7e
+80000aac: 017a9a93     	slli	s5, s5, 0x17
+80000ab0: 0014250b     	vx_split_n	a0, s0
+80000ab4: 02040263     	beqz	s0, 0x80000ad8 <attention_transposed+0xab4>
+80000ab8: 4b800437     	lui	s0, 0x4b800
+80000abc: 008a8ab3     	add	s5, s5, s0
+80000ac0: f00a86d3     	fmv.w.x	fa3, s5
+80000ac4: 10d77753     	fmul.s	fa4, fa4, fa3
+80000ac8: 33800437     	lui	s0, 0x33800
+80000acc: f00406d3     	fmv.w.x	fa3, s0
+80000ad0: 10d776d3     	fmul.s	fa3, fa4, fa3
+80000ad4: 0100006f     	j	0x80000ae4 <attention_transposed+0xac0>
+80000ad8: 017a8ab3     	add	s5, s5, s7
+80000adc: f00a86d3     	fmv.w.x	fa3, s5
+80000ae0: 10d776d3     	fmul.s	fa3, fa4, fa3
+80000ae4: 0005300b     	vx_join	a0
+80000ae8: 0f812403     	lw	s0, 0xf8(sp)
+80000aec: 000a300b     	vx_join	s4
+80000af0: ff800a37     	lui	s4, 0xff800
+80000af4: 0009b00b     	vx_join	s3
+80000af8: 0009300b     	vx_join	s2
+80000afc: 20d68753     	fmv.s	fa4, fa3
+80000b00: 000e300b     	vx_join	t3
+80000b04: 3f800c37     	lui	s8, 0x3f800
+80000b08: 0007300b     	vx_join	a4
+80000b0c: 11412503     	lw	a0, 0x114(sp)
+80000b10: 00e52027     	fsw	fa4, 0x0(a0)
+80000b14: 0062c00b     	vx_bar	t0, t1
+80000b18: 07812503     	lw	a0, 0x78(sp)
+80000b1c: 00a46bb3     	or	s7, s0, a0
+80000b20: cc4029f3     	csrr	s3, tmask
+80000b24: 09012c83     	lw	s9, 0x90(sp)
+80000b28: 08412a83     	lw	s5, 0x84(sp)
+80000b2c: 11012703     	lw	a4, 0x110(sp)
+80000b30: 0980006f     	j	0x80000bc8 <attention_transposed+0xba4>
+80000b34: f00d06d3     	fmv.w.x	fa3, s10
+80000b38: 8f8ea607     	flw	fa2, -0x708(t4)
+80000b3c: 8f88a587     	flw	fa1, -0x708(a7)
+80000b40: 8f87a507     	flw	fa0, -0x708(a5)
+80000b44: 8e8da007     	flw	ft0, -0x718(s11)
+80000b48: 68c776c3     	fmadd.s	fa3, fa4, fa2, fa3
+80000b4c: 8e83a607     	flw	fa2, -0x718(t2)
+80000b50: c0069553     	fcvt.w.s	a0, fa3, rtz
+80000b54: d00576d3     	fcvt.s.w	fa3, a0
+80000b58: 70b6f743     	fmadd.s	fa4, fa3, fa1, fa4
+80000b5c: 8e86a587     	flw	fa1, -0x718(a3)
+80000b60: 70a6f743     	fmadd.s	fa4, fa3, fa0, fa4
+80000b64: 8d45a687     	flw	fa3, -0x72c(a1)
+80000b68: 8d462507     	flw	fa0, -0x72c(a2)
+80000b6c: 00c77643     	fmadd.s	fa2, fa4, fa2, ft0
+80000b70: 8d4b2007     	flw	ft0, -0x72c(s6)
+80000b74: 58c77643     	fmadd.s	fa2, fa4, fa2, fa1
+80000b78: 68c776c3     	fmadd.s	fa3, fa4, fa2, fa3
+80000b7c: 50d776c3     	fmadd.s	fa3, fa4, fa3, fa0
+80000b80: 00d776c3     	fmadd.s	fa3, fa4, fa3, ft0
+80000b84: f0008653     	fmv.w.x	fa2, ra
+80000b88: 01751513     	slli	a0, a0, 0x17
+80000b8c: 01850533     	add	a0, a0, s8
+80000b90: 60d776c3     	fmadd.s	fa3, fa4, fa3, fa2
+80000b94: 78d776c3     	fmadd.s	fa3, fa4, fa3, fa5
+80000b98: 78d77743     	fmadd.s	fa4, fa4, fa3, fa5
+80000b9c: f00506d3     	fmv.w.x	fa3, a0
+80000ba0: 10d77753     	fmul.s	fa4, fa4, fa3
+80000ba4: 0009300b     	vx_join	s2
+80000ba8: 00e72027     	fsw	fa4, 0x0(a4)
+80000bac: 04070713     	addi	a4, a4, 0x40
+80000bb0: 008a8a93     	addi	s5, s5, 0x8
+80000bb4: 002c8c93     	addi	s9, s9, 0x2
+80000bb8: 01e74533     	xor	a0, a4, t5
+80000bbc: 00153513     	seqz	a0, a0
+80000bc0: 0135508b     	vx_pred_n	a0, s3
+80000bc4: 1a051663     	bnez	a0, 0x80000d70 <attention_transposed+0xd4c>
+80000bc8: 017cae33     	slt	t3, s9, s7
+80000bcc: 000e250b     	vx_split	a0, t3
+80000bd0: f00a0753     	fmv.w.x	fa4, s4
+80000bd4: 000e1863     	bnez	t3, 0x80000be4 <attention_transposed+0xbc0>
+80000bd8: d8072707     	flw	fa4, -0x280(a4)
+80000bdc: a60fa687     	flw	fa3, -0x5a0(t6)
+80000be0: 10d77753     	fmul.s	fa4, fa4, fa3
+80000be4: 0005300b     	vx_join	a0
+80000be8: 000aa687     	flw	fa3, 0x0(s5)
+80000bec: 08d77753     	fsub.s	fa4, fa4, fa3
+80000bf0: f00006d3     	fmv.w.x	fa3, zero
+80000bf4: a0e80553     	fle.s	a0, fa6, fa4
+80000bf8: a0d70e53     	fle.s	t3, fa4, fa3
+80000bfc: 01c57533     	and	a0, a0, t3
+80000c00: 0005290b     	vx_split	s2, a0
+80000c04: f20518e3     	bnez	a0, 0x80000b34 <attention_transposed+0xb10>
+80000c08: a0e72553     	feq.s	a0, fa4, fa4
+80000c0c: 00154513     	xori	a0, a0, 0x1
+80000c10: 00052e0b     	vx_split	t3, a0
+80000c14: 14051a63     	bnez	a0, 0x80000d68 <attention_transposed+0xd44>
+80000c18: 000f0493     	mv	s1, t5
+80000c1c: 3f000437     	lui	s0, 0x3f000
+80000c20: bf0000b7     	lui	ra, 0xbf000
+80000c24: 12812503     	lw	a0, 0x128(sp)
+80000c28: 90052607     	flw	fa2, -0x700(a0)
+80000c2c: a0e61553     	flt.s	a0, fa2, fa4
+80000c30: 00052d0b     	vx_split	s10, a0
+80000c34: 7f800f37     	lui	t5, 0x7f800
+80000c38: f00f0653     	fmv.w.x	fa2, t5
+80000c3c: 10051c63     	bnez	a0, 0x80000d54 <attention_transposed+0xd30>
+80000c40: 12012503     	lw	a0, 0x120(sp)
+80000c44: 8fc52607     	flw	fa2, -0x704(a0)
+80000c48: a0c71553     	flt.s	a0, fa4, fa2
+80000c4c: 00052a0b     	vx_split	s4, a0
+80000c50: 0e051c63     	bnez	a0, 0x80000d48 <attention_transposed+0xd24>
+80000c54: 8f8ea687     	flw	fa3, -0x708(t4)
+80000c58: f00005d3     	fmv.w.x	fa1, zero
+80000c5c: 10d77653     	fmul.s	fa2, fa4, fa3
+80000c60: a0c58553     	fle.s	a0, fa1, fa2
+80000c64: f00406d3     	fmv.w.x	fa3, s0
+80000c68: 00054533     	xor	a0, a0, zero
+80000c6c: 00a03533     	snez	a0, a0
+80000c70: 0005240b     	vx_split	s0, a0
+80000c74: 20d685d3     	fmv.s	fa1, fa3
+80000c78: 00051463     	bnez	a0, 0x80000c80 <attention_transposed+0xc5c>
+80000c7c: f00085d3     	fmv.w.x	fa1, ra
+80000c80: 00b67653     	fadd.s	fa2, fa2, fa1
+80000c84: 8f88a587     	flw	fa1, -0x708(a7)
+80000c88: 8f87a507     	flw	fa0, -0x708(a5)
+80000c8c: 8e8da007     	flw	ft0, -0x718(s11)
+80000c90: 8e83a087     	flw	ft1, -0x718(t2)
+80000c94: c0061553     	fcvt.w.s	a0, fa2, rtz
+80000c98: d0057653     	fcvt.s.w	fa2, a0
+80000c9c: 70b67743     	fmadd.s	fa4, fa2, fa1, fa4
+80000ca0: 8e86a587     	flw	fa1, -0x718(a3)
+80000ca4: 70a67743     	fmadd.s	fa4, fa2, fa0, fa4
+80000ca8: 8d45a607     	flw	fa2, -0x72c(a1)
+80000cac: 8d462507     	flw	fa0, -0x72c(a2)
+80000cb0: 00177043     	fmadd.s	ft0, fa4, ft1, ft0
+80000cb4: 580775c3     	fmadd.s	fa1, fa4, ft0, fa1
+80000cb8: 60b77643     	fmadd.s	fa2, fa4, fa1, fa2
+80000cbc: 50c77643     	fmadd.s	fa2, fa4, fa2, fa0
+80000cc0: 8d4b2587     	flw	fa1, -0x72c(s6)
+80000cc4: 0004300b     	vx_join	s0
+80000cc8: 08052413     	slti	s0, a0, 0x80
+80000ccc: 00144093     	xori	ra, s0, 0x1
+80000cd0: 58c77643     	fmadd.s	fa2, fa4, fa2, fa1
+80000cd4: 68c776c3     	fmadd.s	fa3, fa4, fa2, fa3
+80000cd8: 78d776c3     	fmadd.s	fa3, fa4, fa3, fa5
+80000cdc: 78d77743     	fmadd.s	fa4, fa4, fa3, fa5
+80000ce0: 0010a40b     	vx_split_n	s0, ra
+80000ce4: 00008c63     	beqz	ra, 0x80000cfc <attention_transposed+0xcd8>
+80000ce8: 7f000537     	lui	a0, 0x7f000
+80000cec: f00506d3     	fmv.w.x	fa3, a0
+80000cf0: 10d77753     	fmul.s	fa4, fa4, fa3
+80000cf4: 00e776d3     	fadd.s	fa3, fa4, fa4
+80000cf8: 04c0006f     	j	0x80000d44 <attention_transposed+0xd20>
+80000cfc: f8252093     	slti	ra, a0, -0x7e
+80000d00: 01751513     	slli	a0, a0, 0x17
+80000d04: 0010af0b     	vx_split_n	t5, ra
+80000d08: 02008663     	beqz	ra, 0x80000d34 <attention_transposed+0xd10>
+80000d0c: 000f0093     	mv	ra, t5
+80000d10: 4b800f37     	lui	t5, 0x4b800
+80000d14: 01e50533     	add	a0, a0, t5
+80000d18: 00008f13     	mv	t5, ra
+80000d1c: f00506d3     	fmv.w.x	fa3, a0
+80000d20: 10d77753     	fmul.s	fa4, fa4, fa3
+80000d24: 33800537     	lui	a0, 0x33800
+80000d28: f00506d3     	fmv.w.x	fa3, a0
+80000d2c: 10d776d3     	fmul.s	fa3, fa4, fa3
+80000d30: 0100006f     	j	0x80000d40 <attention_transposed+0xd1c>
+80000d34: 01850533     	add	a0, a0, s8
+80000d38: f00506d3     	fmv.w.x	fa3, a0
+80000d3c: 10d776d3     	fmul.s	fa3, fa4, fa3
+80000d40: 000f300b     	vx_join	t5
+80000d44: 0004300b     	vx_join	s0
+80000d48: 000a300b     	vx_join	s4
+80000d4c: 20d68653     	fmv.s	fa2, fa3
+80000d50: ff800a37     	lui	s4, 0xff800
+80000d54: 000d300b     	vx_join	s10
+80000d58: 20c60753     	fmv.s	fa4, fa2
+80000d5c: bf000d37     	lui	s10, 0xbf000
+80000d60: 3f0000b7     	lui	ra, 0x3f000
+80000d64: 00048f13     	mv	t5, s1
+80000d68: 000e300b     	vx_join	t3
+80000d6c: e39ff06f     	j	0x80000ba4 <attention_transposed+0xb80>
+80000d70: 0062c00b     	vx_bar	t0, t1
+80000d74: 0d012503     	lw	a0, 0xd0(sp)
+80000d78: 00052787     	flw	fa5, 0x0(a0)
+80000d7c: 0cc12503     	lw	a0, 0xcc(sp)
+80000d80: 00052707     	flw	fa4, 0x0(a0)
+80000d84: 0c812503     	lw	a0, 0xc8(sp)
+80000d88: 00052687     	flw	fa3, 0x0(a0)
+80000d8c: 0c412503     	lw	a0, 0xc4(sp)
+80000d90: 00052607     	flw	fa2, 0x0(a0)
+80000d94: 00e7f7d3     	fadd.s	fa5, fa5, fa4
+80000d98: 00d7f7d3     	fadd.s	fa5, fa5, fa3
+80000d9c: 00c7f7d3     	fadd.s	fa5, fa5, fa2
+80000da0: 0c012503     	lw	a0, 0xc0(sp)
+80000da4: 00052707     	flw	fa4, 0x0(a0)
+80000da8: 0bc12503     	lw	a0, 0xbc(sp)
+80000dac: 00052687     	flw	fa3, 0x0(a0)
+80000db0: 0b812503     	lw	a0, 0xb8(sp)
+80000db4: 00052607     	flw	fa2, 0x0(a0)
+80000db8: 0b412503     	lw	a0, 0xb4(sp)
+80000dbc: 00052587     	flw	fa1, 0x0(a0)
+80000dc0: 00e7f7d3     	fadd.s	fa5, fa5, fa4
+80000dc4: 00d7f7d3     	fadd.s	fa5, fa5, fa3
+80000dc8: 00c7f7d3     	fadd.s	fa5, fa5, fa2
+80000dcc: 00b7f7d3     	fadd.s	fa5, fa5, fa1
+80000dd0: 11812503     	lw	a0, 0x118(sp)
+80000dd4: 00f52027     	fsw	fa5, 0x0(a0)
+80000dd8: 0062c00b     	vx_bar	t0, t1
+80000ddc: 0ec12503     	lw	a0, 0xec(sp)
+80000de0: 02051863     	bnez	a0, 0x80000e10 <attention_transposed+0xdec>
+80000de4: 06412503     	lw	a0, 0x64(sp)
+80000de8: 0f812583     	lw	a1, 0xf8(sp)
+80000dec: 00a58533     	add	a0, a1, a0
+80000df0: 06012583     	lw	a1, 0x60(sp)
+80000df4: 0e812603     	lw	a2, 0xe8(sp)
+80000df8: 00b6658b     	<unknown>
+80000dfc: 03012f83     	lw	t6, 0x30(sp)
+80000e00: 05012583     	lw	a1, 0x50(sp)
+80000e04: 02c12603     	lw	a2, 0x2c(sp)
+80000e08: 50b60fab     	vx_tex	t6, a2, a1, a0
+80000e0c: 060f800b     	<unknown>
+80000e10: 0e812503     	lw	a0, 0xe8(sp)
+80000e14: 0065400b     	vx_bar	a0, t1
+80000e18: cc402573     	csrr	a0, tmask
+80000e1c: 11012583     	lw	a1, 0x110(sp)
+80000e20: 09812603     	lw	a2, 0x98(sp)
+80000e24: 08c12983     	lw	s3, 0x8c(sp)
+80000e28: 08812a83     	lw	s5, 0x88(sp)
+80000e2c: 07412d83     	lw	s11, 0x74(sp)
+80000e30: 07800f93     	li	t6, 0x78
+80000e34: 06c12403     	lw	s0, 0x6c(sp)
+80000e38: c7800937     	lui	s2, 0xc7800
+80000e3c: 00100b37     	lui	s6, 0x100
+80000e40: 07000b93     	li	s7, 0x70
+80000e44: 07e00c13     	li	s8, 0x7e
+80000e48: 12412483     	lw	s1, 0x124(sp)
+80000e4c: 03c0006f     	j	0x80000e88 <attention_transposed+0xe64>
+80000e50: 01239793     	slli	a5, t2, 0x12
+80000e54: 01f7d793     	srli	a5, a5, 0x1f
+80000e58: 008383b3     	add	t2, t2, s0
+80000e5c: 00f387b3     	add	a5, t2, a5
+80000e60: 00d7d793     	srli	a5, a5, 0xd
+80000e64: 00d7e6b3     	or	a3, a5, a3
+80000e68: 0007300b     	vx_join	a4
+80000e6c: 00d61023     	sh	a3, 0x0(a2)
+80000e70: 02060613     	addi	a2, a2, 0x20
+80000e74: 04058593     	addi	a1, a1, 0x40
+80000e78: 009646b3     	xor	a3, a2, s1
+80000e7c: 0016b693     	seqz	a3, a3
+80000e80: 00a6d08b     	vx_pred_n	a3, a0
+80000e84: 0c069463     	bnez	a3, 0x80000f4c <attention_transposed+0xf28>
+80000e88: 0005a683     	lw	a3, 0x0(a1)
+80000e8c: 00169713     	slli	a4, a3, 0x1
+80000e90: 01f6d693     	srli	a3, a3, 0x1f
+80000e94: 00175393     	srli	t2, a4, 0x1
+80000e98: 00f69693     	slli	a3, a3, 0xf
+80000e9c: 01238733     	add	a4, t2, s2
+80000ea0: 01875713     	srli	a4, a4, 0x18
+80000ea4: 00f73793     	sltiu	a5, a4, 0xf
+80000ea8: 0007a70b     	vx_split	a4, a5
+80000eac: fa0792e3     	bnez	a5, 0x80000e50 <attention_transposed+0xe2c>
+80000eb0: 0133b8b3     	sltu	a7, t2, s3
+80000eb4: 0008a78b     	vx_split	a5, a7
+80000eb8: 08089663     	bnez	a7, 0x80000f44 <attention_transposed+0xf20>
+80000ebc: 0173de13     	srli	t3, t2, 0x17
+80000ec0: 071e3e93     	sltiu	t4, t3, 0x71
+80000ec4: 001ea88b     	vx_split_n	a7, t4
+80000ec8: 040e8663     	beqz	t4, 0x80000f14 <attention_transposed+0xef0>
+80000ecc: 41cc0eb3     	sub	t4, s8, t3
+80000ed0: 00939393     	slli	t2, t2, 0x9
+80000ed4: 07d00c93     	li	s9, 0x7d
+80000ed8: 41cc8e33     	sub	t3, s9, t3
+80000edc: 0093d393     	srli	t2, t2, 0x9
+80000ee0: fff00c93     	li	s9, -0x1
+80000ee4: 01cc9e33     	sll	t3, s9, t3
+80000ee8: 00800cb7     	lui	s9, 0x800
+80000eec: 0193e3b3     	or	t2, t2, s9
+80000ef0: 12412483     	lw	s1, 0x124(sp)
+80000ef4: fffe4e13     	not	t3, t3
+80000ef8: 01c38e33     	add	t3, t2, t3
+80000efc: 01d3d3b3     	srl	t2, t2, t4
+80000f00: 0013f393     	andi	t2, t2, 0x1
+80000f04: 007e03b3     	add	t2, t3, t2
+80000f08: 01d3d3b3     	srl	t2, t2, t4
+80000f0c: 00d3e6b3     	or	a3, t2, a3
+80000f10: 0300006f     	j	0x80000f40 <attention_transposed+0xf1c>
+80000f14: 7f800e37     	lui	t3, 0x7f800
+80000f18: 007e3e33     	sltu	t3, t3, t2
+80000f1c: 00a39393     	slli	t2, t2, 0xa
+80000f20: 0173d393     	srli	t2, t2, 0x17
+80000f24: 0f412e83     	lw	t4, 0xf4(sp)
+80000f28: 01d3e3b3     	or	t2, t2, t4
+80000f2c: 0fc3d3b3     	czero.eqz	t2, t2, t3
+80000f30: 0f012e83     	lw	t4, 0xf0(sp)
+80000f34: 0fcefe33     	czero.nez	t3, t4, t3
+80000f38: 00de66b3     	or	a3, t3, a3
+80000f3c: 00d3e6b3     	or	a3, t2, a3
+80000f40: 0008b00b     	vx_join	a7
+80000f44: 0007b00b     	vx_join	a5
+80000f48: f21ff06f     	j	0x80000e68 <attention_transposed+0xe44>
+80000f4c: 0062c00b     	vx_bar	t0, t1
+80000f50: 09412503     	lw	a0, 0x94(sp)
+80000f54: 11c12783     	lw	a5, 0x11c(sp)
+80000f58: 00a78533     	add	a0, a5, a0
+80000f5c: 0fc12683     	lw	a3, 0xfc(sp)
+80000f60: 00169593     	slli	a1, a3, 0x1
+80000f64: 10012703     	lw	a4, 0x100(sp)
+80000f68: 00d76633     	or	a2, a4, a3
+80000f6c: 00d706b3     	add	a3, a4, a3
+80000f70: 00171713     	slli	a4, a4, 0x1
+80000f74: 00979793     	slli	a5, a5, 0x9
+80000f78: 0ac12e03     	lw	t3, 0xac(sp)
+80000f7c: 00be05b3     	add	a1, t3, a1
+80000f80: 00161613     	slli	a2, a2, 0x1
+80000f84: 00169693     	slli	a3, a3, 0x1
+80000f88: 10412883     	lw	a7, 0x104(sp)
+80000f8c: 0117e7b3     	or	a5, a5, a7
+80000f90: fc3028f3     	csrr	a7, ng
+80000f94: 00251393     	slli	t2, a0, 0x2
+80000f98: 00e58533     	add	a0, a1, a4
+80000f9c: 00ce0633     	add	a2, t3, a2
+80000fa0: 01c686b3     	add	a3, a3, t3
+80000fa4: 0a412703     	lw	a4, 0xa4(sp)
+80000fa8: 00770733     	add	a4, a4, t2
+80000fac: 07c12583     	lw	a1, 0x7c(sp)
+80000fb0: 00f587b3     	add	a5, a1, a5
+80000fb4: 08012583     	lw	a1, 0x80(sp)
+80000fb8: 411588b3     	sub	a7, a1, a7
+80000fbc: ff000393     	li	t2, -0x10
+80000fc0: 00052c07     	flw	fs8, 0x0(a0)
+80000fc4: 00072787     	flw	fa5, 0x0(a4)
+80000fc8: c007a707     	flw	fa4, -0x400(a5)
+80000fcc: c087a687     	flw	fa3, -0x3f8(a5)
+80000fd0: c107a607     	flw	fa2, -0x3f0(a5)
+80000fd4: c187a587     	flw	fa1, -0x3e8(a5)
+80000fd8: 0007a087     	flw	ft1, 0x0(a5)
+80000fdc: 0087a187     	flw	ft3, 0x8(a5)
+80000fe0: 0107a287     	flw	ft5, 0x10(a5)
+80000fe4: 0187a387     	flw	ft7, 0x18(a5)
+80000fe8: c207a507     	flw	fa0, -0x3e0(a5)
+80000fec: c287af87     	flw	ft11, -0x3d8(a5)
+80000ff0: c307a487     	flw	fs1, -0x3d0(a5)
+80000ff4: c387a907     	flw	fs2, -0x3c8(a5)
+80000ff8: 0207a987     	flw	fs3, 0x20(a5)
+80000ffc: 0287aa07     	flw	fs4, 0x28(a5)
+80001000: 0307aa87     	flw	fs5, 0x30(a5)
+80001004: 0387ab07     	flw	fs6, 0x38(a5)
+80001008: 00872b87     	flw	fs7, 0x8(a4)
+8000100c: 00862c87     	flw	fs9, 0x8(a2)
+80001010: 10f77053     	fmul.s	ft0, fa4, fa5
+80001014: 10d7f153     	fmul.s	ft2, fa5, fa3
+80001018: 10c7f253     	fmul.s	ft4, fa5, fa2
+8000101c: 10b7f353     	fmul.s	ft6, fa5, fa1
+80001020: 10a7f453     	fmul.s	fs0, fa5, fa0
+80001024: 11f7f553     	fmul.s	fa0, fa5, ft11
+80001028: 1097f653     	fmul.s	fa2, fa5, fs1
+8000102c: 1127f753     	fmul.s	fa4, fa5, fs2
+80001030: 0206ad07     	flw	fs10, 0x20(a3)
+80001034: 0286ad87     	flw	fs11, 0x28(a3)
+80001038: 1170f0d3     	fmul.s	ft1, ft1, fs7
+8000103c: 103bf1d3     	fmul.s	ft3, fs7, ft3
+80001040: 105bf2d3     	fmul.s	ft5, fs7, ft5
+80001044: 107bf3d3     	fmul.s	ft7, fs7, ft7
+80001048: 113bf4d3     	fmul.s	fs1, fs7, fs3
+8000104c: 114bf5d3     	fmul.s	fa1, fs7, fs4
+80001050: 115bf6d3     	fmul.s	fa3, fs7, fs5
+80001054: 116bf7d3     	fmul.s	fa5, fs7, fs6
+80001058: 0168e5b3     	or	a1, a7, s6
+8000105c: 0421100b     	<unknown>
+80001060: 0062c00b     	vx_bar	t0, t1
+80001064: c007a027     	fsw	ft0, -0x400(a5)
+80001068: c027a427     	fsw	ft2, -0x3f8(a5)
+8000106c: c047a827     	fsw	ft4, -0x3f0(a5)
+80001070: c067ac27     	fsw	ft6, -0x3e8(a5)
+80001074: 0017a027     	fsw	ft1, 0x0(a5)
+80001078: 0037a427     	fsw	ft3, 0x8(a5)
+8000107c: 0057a827     	fsw	ft5, 0x10(a5)
+80001080: 0077ac27     	fsw	ft7, 0x18(a5)
+80001084: c287a027     	fsw	fs0, -0x3e0(a5)
+80001088: c2a7a427     	fsw	fa0, -0x3d8(a5)
+8000108c: c2c7a827     	fsw	fa2, -0x3d0(a5)
+80001090: c2e7ac27     	fsw	fa4, -0x3c8(a5)
+80001094: 0297a027     	fsw	fs1, 0x20(a5)
+80001098: 02b7a427     	fsw	fa1, 0x28(a5)
+8000109c: 02d7a827     	fsw	fa3, 0x30(a5)
+800010a0: 02f7ac27     	fsw	fa5, 0x38(a5)
+800010a4: 01038393     	addi	t2, t2, 0x10
+800010a8: 10088893     	addi	a7, a7, 0x100
+800010ac: 04078793     	addi	a5, a5, 0x40
+800010b0: f173e8e3     	bltu	t2, s7, 0x80000fc0 <attention_transposed+0xf9c>
+800010b4: 0062c00b     	vx_bar	t0, t1
+800010b8: 0d412503     	lw	a0, 0xd4(sp)
+800010bc: 00052787     	flw	fa5, 0x0(a0)
+800010c0: 11412583     	lw	a1, 0x114(sp)
+800010c4: 0005a707     	flw	fa4, 0x0(a1)
+800010c8: 11812583     	lw	a1, 0x118(sp)
+800010cc: 0005a687     	flw	fa3, 0x0(a1)
+800010d0: 68f777c3     	fmadd.s	fa5, fa4, fa5, fa3
+800010d4: 0a012583     	lw	a1, 0xa0(sp)
+800010d8: 00f5a027     	fsw	fa5, 0x0(a1)
+800010dc: 0062c00b     	vx_bar	t0, t1
+800010e0: 09c12b83     	lw	s7, 0x9c(sp)
+800010e4: 000ba787     	flw	fa5, 0x0(s7)
+800010e8: 0dc12c03     	lw	s8, 0xdc(sp)
+800010ec: 00fc2027     	fsw	fa5, 0x0(s8)
+800010f0: 0062c00b     	vx_bar	t0, t1
+800010f4: 0005a787     	flw	fa5, 0x0(a1)
+800010f8: 00f52027     	fsw	fa5, 0x0(a0)
+800010fc: 0062c00b     	vx_bar	t0, t1
+80001100: 10c12703     	lw	a4, 0x10c(sp)
+80001104: 00170713     	addi	a4, a4, 0x1
+80001108: 0d812583     	lw	a1, 0xd8(sp)
+8000110c: 10812403     	lw	s0, 0x108(sp)
+80001110: 00b42533     	slt	a0, s0, a1
+80001114: 00154513     	xori	a0, a0, 0x1
+80001118: 07012603     	lw	a2, 0x70(sp)
+8000111c: 00c5508b     	vx_pred_n	a0, a2
+80001120: b6050863     	beqz	a0, 0x80000490 <attention_transposed+0x46c>
+80001124: 01c12483     	lw	s1, 0x1c(sp)
+80001128: 01812883     	lw	a7, 0x18(sp)
+8000112c: 01412383     	lw	t2, 0x14(sp)
+80001130: 01012e03     	lw	t3, 0x10(sp)
+80001134: 00c12603     	lw	a2, 0xc(sp)
+80001138: 02012f03     	lw	t5, 0x20(sp)
+8000113c: 05012283     	lw	t0, 0x50(sp)
+80001140: 0080006f     	j	0x80001148 <attention_transposed+0x1124>
+80001144: 007f9293     	slli	t0, t6, 0x7
+80001148: 01161513     	slli	a0, a2, 0x11
+8000114c: 00a38533     	add	a0, t2, a0
+80001150: cc4025f3     	csrr	a1, tmask
+80001154: 0200006f     	j	0x80001174 <attention_transposed+0x1150>
+80001158: 0006300b     	vx_join	a2
+8000115c: 7f04b613     	sltiu	a2, s1, 0x7f0
+80001160: 01048493     	addi	s1, s1, 0x10
+80001164: 04088893     	addi	a7, a7, 0x40
+80001168: 00164613     	xori	a2, a2, 0x1
+8000116c: 00b6508b     	vx_pred_n	a2, a1
+80001170: 04061a63     	bnez	a2, 0x800011c4 <attention_transposed+0x11a0>
+80001174: 0074d713     	srli	a4, s1, 0x7
+80001178: 07f4f613     	andi	a2, s1, 0x7f
+8000117c: 01e767b3     	or	a5, a4, t5
+80001180: 005666b3     	or	a3, a2, t0
+80001184: 1007a613     	slti	a2, a5, 0x100
+80001188: 0806a813     	slti	a6, a3, 0x80
+8000118c: 01067833     	and	a6, a2, a6
+80001190: 0018260b     	vx_split_n	a2, a6
+80001194: fc0802e3     	beqz	a6, 0x80001158 <attention_transposed+0x1134>
+80001198: 00271713     	slli	a4, a4, 0x2
+8000119c: 00979793     	slli	a5, a5, 0x9
+800011a0: 00ee0733     	add	a4, t3, a4
+800011a4: 0008a787     	flw	fa5, 0x0(a7)
+800011a8: 00072707     	flw	fa4, 0x0(a4)
+800011ac: 00f507b3     	add	a5, a0, a5
+800011b0: 00269693     	slli	a3, a3, 0x2
+800011b4: 00d786b3     	add	a3, a5, a3
+800011b8: 18e7f7d3     	fdiv.s	fa5, fa5, fa4
+800011bc: 00f6a027     	fsw	fa5, 0x0(a3)
+800011c0: f99ff06f     	j	0x80001158 <attention_transposed+0x1134>
+800011c4: 1fc12083     	lw	ra, 0x1fc(sp)
+800011c8: 20010113     	addi	sp, sp, 0x200
+800011cc: 00008067     	ret
+
+Disassembly of section .rodata:
+
+800011d0 <.rodata>:
+800011d0: 3db504f3     	<unknown>
+800011d4: 7218         	<unknown>
+800011d6: 42b1         	<unknown>
+800011d8: f1b5         	<unknown>
+800011da: aa3bc2cf     	<unknown>
+800011de: 3fb8         	<unknown>
+800011e0: 7200         	<unknown>
+800011e2: bf31         	<unknown>
+800011e4: be8e         	<unknown>
+800011e6: 0d01b5bf 0d013950    	<unknown>
+800011ee: 37d0         	<unknown>
+800011f0: 0b61         	<unknown>
+800011f2: 3ab6         	<unknown>
+800011f4: 8889         	<unknown>
+800011f6: 3c08         	<unknown>
+800011f8: 3d2aaaab     	<unknown>
+800011fc: 3e2aaaab     	<unknown>
+
+Disassembly of section .comment:
+
+00000000 <.comment>:
+       0: 6e616c63     	bltu	sp, t1, 0x6f8 <.comment+0x6f8>
+       4: 65762067     	<unknown>
+       8: 7372         	<unknown>
+       a: 6f69         	<unknown>
+       c: 206e         	<unknown>
+       e: 3032         	<unknown>
+      10: 312e         	<unknown>
+      12: 382e         	<unknown>
+      14: 2820         	<unknown>
+      16: 7468         	<unknown>
+      18: 7074         	<unknown>
+      1a: 2f2f3a73     	csrrc	s4, 0x2f2, t5
+      1e: 68746967     	<unknown>
+      22: 6275         	<unknown>
+      24: 632e         	<unknown>
+      26: 762f6d6f     	jal	s10, 0xf6788 <.comment+0xf6788>
+      2a: 6574726f     	jal	tp, 0x47e80 <.comment+0x47e80>
+      2e: 6778         	<unknown>
+      30: 6770         	<unknown>
+      32: 7570         	<unknown>
+      34: 766c6c2f     	<unknown>
+      38: 2e6d         	<unknown>
+      3a: 20746967     	<unknown>
+      3e: 3861         	<unknown>
+      40: 6131         	<unknown>
+      42: 3935         	<unknown>
+      44: 3735         	<unknown>
+      46: 3466         	<unknown>
+      48: 3630         	<unknown>
+      4a: 6130         	<unknown>
+      4c: 3432         	<unknown>
+      4e: 63613437     	lui	s0, 0x63613
+      52: 66323733     	<unknown>
+      56: 3966         	<unknown>
+      58: 6265         	<unknown>
+      5a: 3839         	<unknown>
+      5c: 3661         	<unknown>
+      5e: 3434         	<unknown>
+      60: 3139         	<unknown>
+      62: 6161         	<unknown>
+      64: 6630         	<unknown>
+      66: 0029         	<unknown>
+
+Disassembly of section .riscv.attributes:
+
+00000000 <.riscv.attributes>:
+       0: 6441         	<unknown>
+       2: 0000         	<unknown>
+       4: 7200         	<unknown>
+       6: 7369         	<unknown>
+       8: 01007663     	bgeu	zero, a6, 0x14 <.comment+0x14>
+       c: 005a         	<unknown>
+       e: 0000         	<unknown>
+      10: 1004         	<unknown>
+      12: 7205         	<unknown>
+      14: 3376         	<unknown>
+      16: 6932         	<unknown>
+      18: 7032         	<unknown>
+      1a: 5f31         	<unknown>
+      1c: 326d         	<unknown>
+      1e: 3070         	<unknown>
+      20: 615f 7032 5f31       	<unknown>
+      26: 3266         	<unknown>
+      28: 3270         	<unknown>
+      2a: 7a5f 6369 6e6f       	<unknown>
+      30: 3164         	<unknown>
+      32: 3070         	<unknown>
+      34: 7a5f 6369 7273       	<unknown>
+      3a: 7032         	<unknown>
+      3c: 5f30         	<unknown>
+      3e: 6d7a         	<unknown>
+      40: 756d         	<unknown>
+      42: 316c         	<unknown>
+      44: 3070         	<unknown>
+      46: 7a5f 6161 6f6d       	<unknown>
+      4c: 7031         	<unknown>
+      4e: 5f30         	<unknown>
+      50: 617a         	<unknown>
+      52: 726c         	<unknown>
+      54: 70316373     	csrrsi	t1, 0x703, 0x2
+      58: 5f30         	<unknown>
+      5a: 7678         	<unknown>
+      5c: 6574726f     	jal	tp, 0x47eb2 <.comment+0x47eb2>
+      60: 3178         	<unknown>
+      62: 3070         	<unknown>
+      64: 00           	<unknown>
+
+Disassembly of section .symtab:
+
+00000000 <.symtab>:
+		...
+      14: 0000         	<unknown>
+      16: 8000         	<unknown>
+      18: 0000         	<unknown>
+      1a: 0000         	<unknown>
+      1c: 00010003     	lb	zero, 0x0(sp)
+      20: 0000         	<unknown>
+      22: 0000         	<unknown>
+      24: 0024         	<unknown>
+      26: 8000         	<unknown>
+      28: 0000         	<unknown>
+      2a: 0000         	<unknown>
+      2c: 00020003     	lb	zero, 0x0(tp)
+      30: 0000         	<unknown>
+      32: 0000         	<unknown>
+      34: 11d0         	<unknown>
+      36: 8000         	<unknown>
+      38: 0000         	<unknown>
+      3a: 0000         	<unknown>
+      3c: 00030003     	lb	zero, 0x0(t1)
+		...
+      4c: 00040003     	lb	zero, 0x0(s0)
+		...
+      5c: 00050003     	lb	zero, 0x0(a0)
+      60: 0001         	<unknown>
+		...
+      6a: 0000         	<unknown>
+      6c: 0004         	<unknown>
+      6e: fff1         	<unknown>
+      70: 0000000b     	vx_tmc	zero
+      74: 0000         	<unknown>
+      76: 8000         	<unknown>
+      78: 0000         	<unknown>
+      7a: 0000         	<unknown>
+      7c: 0000         	<unknown>
+      7e: 0001         	<unknown>
+      80: 000e         	<unknown>
+		...
+      8e: 0005         	<unknown>
+      90: 0011         	<unknown>
+		...
+      9a: 0000         	<unknown>
+      9c: 0004         	<unknown>
+      9e: fff1         	<unknown>
+      a0: 000e         	<unknown>
+      a2: 0000         	<unknown>
+      a4: 11d0         	<unknown>
+      a6: 8000         	<unknown>
+      a8: 0000         	<unknown>
+      aa: 0000         	<unknown>
+      ac: 0000         	<unknown>
+      ae: 000b0003     	lb	zero, 0x0(s6)
+      b2: 0000         	<unknown>
+      b4: 0024         	<unknown>
+      b6: 8000         	<unknown>
+      b8: 0000         	<unknown>
+      ba: 0000         	<unknown>
+      bc: 0000         	<unknown>
+      be: 0002         	<unknown>
+      c0: 000e         	<unknown>
+      c2: 0000         	<unknown>
+      c4: 00000067     	jr	zero <.symtab>
+      c8: 0000         	<unknown>
+      ca: 0000         	<unknown>
+      cc: 0000         	<unknown>
+      ce: 0004         	<unknown>
+      d0: 000e         	<unknown>
+      d2: 0000         	<unknown>
+      d4: 004e         	<unknown>
+		...
+      de: 0005         	<unknown>
+      e0: 001c         	<unknown>
+      e2: 0000         	<unknown>
+      e4: 2200         	<unknown>
+      e6: 8000         	<unknown>
+      e8: 0000         	<unknown>
+      ea: 0000         	<unknown>
+      ec: 0010         	<unknown>
+      ee: 002c0003     	lb	zero, 0x2(s8)
+      f2: 0000         	<unknown>
+      f4: 2a00         	<unknown>
+      f6: 8000         	<unknown>
+      f8: 0000         	<unknown>
+      fa: 0000         	<unknown>
+      fc: 0010         	<unknown>
+      fe: fff1         	<unknown>
+     100: 003d         	<unknown>
+     102: 0000         	<unknown>
+     104: 0000         	<unknown>
+     106: 8000         	<unknown>
+     108: 0024         	<unknown>
+     10a: 0000         	<unknown>
+     10c: 0012         	<unknown>
+     10e: 0001         	<unknown>
+     110: 005d         	<unknown>
+     112: 0000         	<unknown>
+     114: 0000         	<unknown>
+     116: 8000         	<unknown>
+     118: 0000         	<unknown>
+     11a: 0000         	<unknown>
+     11c: 0012         	<unknown>
+     11e: 0001         	<unknown>
+     120: 004c         	<unknown>
+     122: 0000         	<unknown>
+     124: 2200         	<unknown>
+     126: 8000         	<unknown>
+     128: 0000         	<unknown>
+     12a: 0000         	<unknown>
+     12c: 0010         	<unknown>
+     12e: 00580003     	lb	zero, 0x5(a6)
+     132: 0000         	<unknown>
+     134: 2200         	<unknown>
+     136: 8000         	<unknown>
+     138: 0000         	<unknown>
+     13a: 0000         	<unknown>
+     13c: 0010         	<unknown>
+     13e: 00640003     	lb	zero, 0x6(s0)
+     142: 0000         	<unknown>
+     144: 0000         	<unknown>
+     146: 8000         	<unknown>
+     148: 0000         	<unknown>
+     14a: 0000         	<unknown>
+     14c: 0010         	<unknown>
+     14e: fff1         	<unknown>
+     150: 0071         	<unknown>
+     152: 0000         	<unknown>
+     154: 2200         	<unknown>
+     156: 8000         	<unknown>
+     158: 0000         	<unknown>
+     15a: 0000         	<unknown>
+     15c: 0010         	<unknown>
+     15e: 00800003     	lb	zero, 0x8(zero)
+     162: 0000         	<unknown>
+     164: 2200         	<unknown>
+     166: 8000         	<unknown>
+     168: 0000         	<unknown>
+     16a: 0000         	<unknown>
+     16c: 0010         	<unknown>
+     16e: 00870003     	lb	zero, 0x8(a4)
+     172: 0000         	<unknown>
+     174: 2200         	<unknown>
+     176: 8000         	<unknown>
+     178: 0000         	<unknown>
+     17a: 0000         	<unknown>
+     17c: 0010         	<unknown>
+     17e: 008c0003     	lb	zero, 0x8(s8)
+     182: 0000         	<unknown>
+     184: 0024         	<unknown>
+     186: 8000         	<unknown>
+     188: 11ac         	<unknown>
+     18a: 0000         	<unknown>
+     18c: 0012         	<unknown>
+     18e: 0002         	<unknown>
+     190: 0098         	<unknown>
+     192: 0000         	<unknown>
+     194: 0024         	<unknown>
+     196: 8000         	<unknown>
+     198: 11ac         	<unknown>
+     19a: 0000         	<unknown>
+     19c: 0012         	<unknown>
+     19e: 0002         	<unknown>
+
+Disassembly of section .strtab:
+
+00000000 <.strtab>:
+       0: 7300         	<unknown>
+       2: 6174         	<unknown>
+       4: 7472         	<unknown>
+       6: 7075         	<unknown>
+       8: 6f2e         	<unknown>
+       a: 2400         	<unknown>
+       c: 0078         	<unknown>
+       e: 6424         	<unknown>
+      10: 6b00         	<unknown>
+      12: 7265         	<unknown>
+      14: 656e         	<unknown>
+      16: 2e6c         	<unknown>
+      18: 00707063     	bgeu	zero, t2, 0x18 <.symtab+0x18>
+      1c: 5f5f 4453 5441       	<unknown>
+      22: 5f41         	<unknown>
+      24: 4542         	<unknown>
+      26: 5f4e4947     	<unknown>
+      2a: 005f 5f5f 6c67       	<unknown>
+      30: 6c61626f     	jal	tp, 0x166f6 <.symtab+0x166f6>
+      34: 705f 696f 746e       	<unknown>
+      3a: 7265         	<unknown>
+      3c: 5f00         	<unknown>
+      3e: 765f 5f78 7463       	<unknown>
+      44: 5f61         	<unknown>
+      46: 6e65         	<unknown>
+      48: 7274         	<unknown>
+      4a: 0079         	<unknown>
+      4c: 5f5f 5342 5f53       	<unknown>
+      52: 4e45         	<unknown>
+      54: 5f44         	<unknown>
+      56: 005f 5f5f 7362       	<unknown>
+      5c: 74735f73     	csrrwi	t5, mseccfg, 0x6
+      60: 7261         	<unknown>
+      62: 0074         	<unknown>
+      64: 52415453     	<unknown>
+      68: 5554         	<unknown>
+      6a: 5f50         	<unknown>
+      6c: 4441         	<unknown>
+      6e: 5244         	<unknown>
+      70: 5f00         	<unknown>
+      72: 445f 5441 5f41       	<unknown>
+      78: 4542         	<unknown>
+      7a: 5f4e4947     	<unknown>
+      7e: 005f 655f 6164       	<unknown>
+      84: 6174         	<unknown>
+      86: 5f00         	<unknown>
+      88: 6e65         	<unknown>
+      8a: 0064         	<unknown>
+      8c: 5f5f 7876 6b5f       	<unknown>
+      92: 6e65         	<unknown>
+      94: 7274         	<unknown>
+      96: 5f79         	<unknown>
+      98: 7461         	<unknown>
+      9a: 6574         	<unknown>
+      9c: 746e         	<unknown>
+      9e: 6f69         	<unknown>
+      a0: 5f6e         	<unknown>
+      a2: 7274         	<unknown>
+      a4: 6e61         	<unknown>
+      a6: 736f7073     	csrci	mhpmevent22h, 0x1e
+      aa: 6465         	<unknown>
+      ac: 00           	<unknown>
+
+Disassembly of section .shstrtab:
+
+00000000 <.shstrtab>:
+       0: 2e00         	<unknown>
+       2: 746d7973     	csrrci	s2, 0x746, 0x1a
+       6: 6261         	<unknown>
+       8: 2e00         	<unknown>
+       a: 74727473     	csrrci	s0, mseccfg, 0x4
+       e: 6261         	<unknown>
+      10: 2e00         	<unknown>
+      12: 74736873     	csrrsi	a6, mseccfg, 0x6
+      16: 7472         	<unknown>
+      18: 6261         	<unknown>
+      1a: 2e00         	<unknown>
+      1c: 6e69         	<unknown>
+      1e: 7469         	<unknown>
+      20: 2e00         	<unknown>
+      22: 6574         	<unknown>
+      24: 7478         	<unknown>
+      26: 2e00         	<unknown>
+      28: 6f72         	<unknown>
+      2a: 6164         	<unknown>
+      2c: 6174         	<unknown>
+      2e: 2e00         	<unknown>
+      30: 6d6d6f63     	bltu	s10, s6, 0x70e <.symtab+0x70e>
+      34: 6e65         	<unknown>
+      36: 0074         	<unknown>
+      38: 722e         	<unknown>
+      3a: 7369         	<unknown>
+      3c: 612e7663     	bgeu	t3, s2, 0x648 <.symtab+0x648>
+      40: 7474         	<unknown>
+      42: 6972         	<unknown>
+      44: 7562         	<unknown>
+      46: 6574         	<unknown>
+      48: 73           	<unknown>
+      49: 00           	<unknown>

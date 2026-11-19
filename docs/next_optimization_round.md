@@ -7,16 +7,20 @@ doc/optimization_goals.md.
 
 ## First close the missing baseline coverage
 
-The full Native/naive-T0/T1/T2/T3 matrix has 47/75 complete cells, not 75/75.
-Attention T1 was not measured at any required size. GEMM T0 was measured only
-at 64; other T0 and larger native-attention cells are unmeasured or retain old
-timeouts. See reports/optimization/coverage.md for every cell and its source.
-Complete the missing attention T1 ablation and retry the historical baseline
-timeouts with suitable resources/deadlines. Measure the smaller T0 sizes first
-to budget larger simulations. A deadline change is not a cycle reduction;
-all completed points still require full CPU checking. Keep uncompleted cells
-explicit and do not infer their cycles. Close this evidence gap before claiming
-a complete size-by-size comparison of all variants.
+The frozen R1–R5 snapshot completed47/75 cells. The subsequent BASELINE20
+round attempted every remaining cell with eight host CPUs and1200seconds each:
+12 additional cells passed full CPU checking, leaving59 PASS and16 TIMEOUT.
+There are no unattempted cells. Attention T1 is now measured throughS512 forD64
+andS256 forD128; GEMM T0 is measured through256. Native S256D128 and naive
+attention S64D128/S128D64 also finished. See reports/baseline20/coverage.md.
+
+At the user's request, all16 remaining timeouts are submitted again with3600
+seconds per case, in phase BASELINE60. See reports/baseline60/coverage.md for
+completed retries; pending rows retain the prior20-minute status and provenance.
+A longer deadline does not reduce device cycles. Keep uncompleted counters null
+and require full outputs before claiming complete baseline coverage. Host CPU
+control trials measured a modest1.09–1.13x gain from eight requested CPUs; enabling
+SIMX_MT=8 only exposes two execution domains in this fixed hardware configuration.
 
 ## T1: remove intermediate A storage in readonly loops
 

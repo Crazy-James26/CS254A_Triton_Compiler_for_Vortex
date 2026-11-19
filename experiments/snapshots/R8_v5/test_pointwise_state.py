@@ -1,0 +1,187 @@
+from pathlib import Path
+import sys
+import unittest
+
+import numpy as np
+import triton
+import triton.language as tl
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import test_direct_a as direct
+from baselines.cpu.reference import gemm_reference
+
+
+@triton.jit
+def shared_max(a, b, output, scaled, observed, BLOCK: tl.constexpr, OBSERVE: tl.constexpr):
+    index = tl.arange(0, BLOCK)
+    av, bv = tl.load(a+index), tl.load(b+index)
+    maximum = tl.maximum(av, bv)
+    tl.store(output+index, maximum)
+    tl.store(scaled+index, maximum*2)
+    if OBSERVE:
+        tl.store(observed+index, av)
+        tl.store(observed+BLOCK+index, bv)
+
+
+@triton.jit
+def swap_carries(a, b, output_a, output_b, steps, BLOCK: tl.constexpr):
+    index = tl.arange(0, BLOCK)
+    left, right = tl.load(a+index), tl.load(b+index)
+    for iteration in range(steps):
+        old_left = left
+        left, right = right, old_left
+    tl.store(output_a+index, left)
+    tl.store(output_b+index, right)
+
+
+@triton.jit
+def temporary_yield(a, b, output_a, output_b, steps, BLOCK: tl.constexpr):
+    index = tl.arange(0, BLOCK)
+    left, right = tl.load(a+index), tl.load(b+index)
+    for iteration in range(steps):
+        next_left = tl.exp(right)
+        next_right = left+0.25
+        left, right = next_left, next_right
+    tl.store(output_a+index, left)
+    tl.store(output_b+index, right)
+
+
+@triton.jit
+def transposed_dot(a, b, output, observed, BK: tl.constexpr, OBSERVE: tl.constexpr):
+    rows, cols, inner = tl.arange(0, 16), tl.arange(0, 8), tl.arange(0, BK)
+    av = tl.load(a+rows[:, None]*BK+inner[None, :])
+    bv = tl.load(b+cols[:, None]*BK+inner[None, :])
+    product = tl.dot(av, tl.trans(bv), input_precision='ieee')
+    tl.store(output+rows[:, None]*8+cols[None, :], product)
+    if OBSERVE:
+        tl.store(observed+cols[:, None]*BK+inner[None, :], bv.to(tl.float32))
+
+
+@triton.jit
+def round_half(x, output, count, BLOCK: tl.constexpr):
+    index = tl.program_id(0)*BLOCK+tl.arange(0, BLOCK)
+    value = tl.load(x+index, index < count, other=0)
+    tl.store(output+index, value.to(tl.float16), index < count)
+
+
+def compare_half_bits(actual, expected, allow_nan=False):
+    equal = actual.view(np.uint16) == expected.view(np.uint16)
+    if allow_nan:
+        equal |= np.isnan(actual) & np.isnan(expected) & (np.signbit(actual) == np.signbit(expected))
+    mismatches = int(np.count_nonzero(~equal))
+    return dict(passed=mismatches == 0, compared_elements=actual.size, bit_mismatches=mismatches,
+                nan_policy='class_and_sign' if allow_nan else 'bit_exact')
+
+
+class PointwiseState(direct.DirectA):
+    phase = 'R8_CHECK'
+    options = dict(direct.DirectA.options, reuse_pointwise_state=True, inline_fp16_casts=True)
+
+    def check_shared_max(self, observe):
+        a = np.linspace(-1, 1, 64, dtype=np.float32)
+        b = a[::-1].copy()
+        expected = np.maximum(a, b)
+        original = np.concatenate([a, b])
+        output, scaled = np.full_like(a, np.nan), np.full_like(a, np.nan)
+        observed = np.full(128, np.nan, np.float32)
+        record = self.compile_and_run(shared_max,
+            dict(a='*fp32', b='*fp32', output='*fp32', scaled='*fp32', observed='*fp32',
+                 BLOCK='constexpr', OBSERVE='constexpr'), dict(BLOCK=64, OBSERVE=observe),
+            (1,), [a, b, output, scaled, observed], expected, output,
+            expected_probes=dict(tcu_retired_uops=0, dxa_transfers=0))
+        np.testing.assert_array_equal(scaled, expected*2)
+        self.assertEqual(record['metadata']['cached_pointwise_values'], 1)
+        self.assertEqual(record['metadata']['reused_pointwise_buffers'], 0 if observe else 1)
+        if observe:
+            np.testing.assert_array_equal(observed, original)
+
+    def test_shared_max_dead_input(self): self.check_shared_max(False)
+    def test_shared_max_live_observers(self): self.check_shared_max(True)
+
+    def check_swap(self, steps):
+        a, b = np.arange(64, dtype=np.float32), np.arange(64, dtype=np.float32)+100
+        output_a, output_b = np.full_like(a, np.nan), np.full_like(b, np.nan)
+        expected_a, expected_b = (b, a) if steps % 2 else (a, b)
+        record = self.compile_and_run(swap_carries,
+            dict(a='*fp32', b='*fp32', output_a='*fp32', output_b='*fp32', steps='i32', BLOCK='constexpr'),
+            dict(BLOCK=64), (1,), [a, b, output_a, output_b, steps], expected_a, output_a,
+            expected_probes=dict(tcu_retired_uops=0, dxa_transfers=0))
+        np.testing.assert_array_equal(output_b, expected_b)
+        self.assertEqual(record['metadata']['elided_loop_yields'], 0)
+
+    def test_swap_zero(self): self.check_swap(0)
+    def test_swap_one(self): self.check_swap(1)
+    def test_swap_even(self): self.check_swap(2)
+    def test_swap_odd(self): self.check_swap(3)
+
+    def test_temporary_yield(self):
+        a, b = np.linspace(-0.2, 0.2, 64, dtype=np.float32), np.linspace(0.1, -0.1, 64, dtype=np.float32)
+        left, right = a.copy(), b.copy()
+        for _ in range(3):
+            left, right = np.exp(right).astype(np.float32), left+np.float32(0.25)
+        output_a, output_b = np.full_like(a, np.nan), np.full_like(b, np.nan)
+        record = self.compile_and_run(temporary_yield,
+            dict(a='*fp32', b='*fp32', output_a='*fp32', output_b='*fp32', steps='i32', BLOCK='constexpr'),
+            dict(BLOCK=64), (1,), [a, b, output_a, output_b, 3], left, output_a,
+            expected_probes=dict(tcu_retired_uops=0, dxa_transfers=0))
+        np.testing.assert_allclose(output_b, right, atol=0.0001, rtol=0.0001)
+        self.assertGreater(record['metadata']['elided_loop_yields'], 0)
+
+    def check_repack(self, k, observe):
+        self.options = dict(self.options, relax_readonly_sync=True, repack_kmajor_b=True)
+        rng = np.random.default_rng(67)
+        a = rng.uniform(-0.5, 0.5, (16, k)).astype(np.float16)
+        b = rng.uniform(-0.5, 0.5, (8, k)).astype(np.float16)
+        output, observed = np.full((16, 8), np.nan, np.float32), np.full((8, k), np.nan, np.float32)
+        original = b.astype(np.float32)
+        record = self.compile_and_run(transposed_dot,
+            dict(a='*fp16', b='*fp16', output='*fp32', observed='*fp32', BK='constexpr', OBSERVE='constexpr'),
+            dict(BK=k, OBSERVE=observe), (1,), [a, b, output, observed], gemm_reference(a, b.T), output,
+            seed=67, expected_probes=dict(tcu_retired_uops=(k//8)*4*16, dxa_transfers=0))
+        self.assertEqual(record['metadata']['repacked_b_tiles'], 0 if observe else 1)
+        if observe:
+            np.testing.assert_array_equal(observed, original)
+
+    def test_repack_kmajor_32(self): self.check_repack(32, False)
+    def test_repack_kmajor_8(self): self.check_repack(8, False)
+    def test_repack_kmajor_16(self): self.check_repack(16, False)
+    def test_repack_kmajor_64(self): self.check_repack(64, False)
+    def test_repack_kmajor_128(self): self.check_repack(128, False)
+    def test_repack_live_observer(self): self.check_repack(32, True)
+
+    def check_half_round(self, patterns, allow_nan=False):
+        values = np.asarray(patterns, dtype=np.uint32).view(np.float32)
+        with np.errstate(over='ignore', under='ignore', invalid='ignore'):
+            expected = values.astype(np.float16)
+        output = np.zeros(values.size, np.float16)
+        record = self.compile_and_run(round_half,
+            dict(x='*fp32', output='*fp16', count='i32', BLOCK='constexpr'), dict(BLOCK=128),
+            ((values.size+127)//128,), [values, output, values.size], expected, output,
+            expected_probes=dict(tcu_retired_uops=0, dxa_transfers=0),
+            validator=lambda actual, reference: compare_half_bits(actual, reference, allow_nan))
+        self.assertEqual(record['metadata']['inline_fp16_sites'], 1)
+
+    def test_half_normal_rounding_boundaries(self):
+        halves = np.arange(0x0400, 0x7c00, dtype=np.uint16).view(np.float16)
+        bases = halves.astype(np.float32).view(np.uint32)
+        # Both signs, every normal half bin, and values immediately around its midpoint.
+        positive = np.stack([bases, bases+0xfff, bases+0x1000, bases+0x1001], axis=1).ravel()
+        self.check_half_round(np.concatenate([positive, positive|np.uint32(0x80000000)]))
+
+    def test_half_special_and_underflow_boundaries(self):
+        positive = np.array([0, 1, 0x007fffff, 0x32ffffff, 0x33000000, 0x33000001,
+                             0x33800000, 0x33bfffff, 0x33c00000, 0x33c00001,
+                             0x387fc000, 0x387fefff, 0x387ff000, 0x387ff001,
+                             0x38800000, 0x477fe000, 0x477fefff, 0x477ff000,
+                             0x477ff001, 0x47800000, 0x7f800000, 0x7fc12345,
+                             0x7f800001], dtype=np.uint32)
+        self.check_half_round(np.concatenate([positive, positive|np.uint32(0x80000000)]), allow_nan=True)
+
+
+class PointwiseStatePipeline(direct.DirectAPipeline):
+    phase = 'R8_CHECK'
+    options = dict(direct.DirectAPipeline.options, reuse_pointwise_state=True, inline_fp16_casts=True)
+
+
+if __name__ == '__main__':
+    unittest.main()

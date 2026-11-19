@@ -76,10 +76,27 @@ def main():
     parser.add_argument('--attention-bn', type=int, default=8)
     parser.add_argument('--attention-bo', type=int, default=0)
     parser.add_argument('--wgmma-nrc', type=int, choices=[8, 16], default=8)
+    parser.add_argument('--promote-launch-args', action='store_true')
+    parser.add_argument('--direct-dot-a', action='store_true')
+    parser.add_argument('--reuse-pointwise-state', action='store_true')
+    parser.add_argument('--repack-kmajor-b', action='store_true')
+    parser.add_argument('--inline-fp16-casts', action='store_true')
+    parser.add_argument('--specialize-exp-range', action='store_true')
+    parser.add_argument('--stream-outer-a', action='store_true')
+    parser.add_argument('--pipeline-first-load-only', action='store_true')
+    parser.add_argument('--paired-b-loads', action='store_true')
+    parser.add_argument('--direct-b-loads', action='store_true')
+    parser.add_argument('--paired-fp16-loads', action='store_true')
     args = parser.parse_args()
     tuning = dict(gemm_bk=args.gemm_bk, reuse_local_buffers=args.reuse_local_buffers, pack_dot_b=args.pack_dot_b,
                   direct_b_views=args.direct_b_views, relax_readonly_sync=args.relax_readonly_sync,
-                  attention_layout=args.attention_layout, attention_bn=args.attention_bn, attention_bo=args.attention_bo, wgmma_nrc=args.wgmma_nrc)
+                  attention_layout=args.attention_layout, attention_bn=args.attention_bn, attention_bo=args.attention_bo,
+                  wgmma_nrc=args.wgmma_nrc, promote_launch_args=args.promote_launch_args,
+                  direct_dot_a=args.direct_dot_a, reuse_pointwise_state=args.reuse_pointwise_state,
+                  repack_kmajor_b=args.repack_kmajor_b, inline_fp16_casts=args.inline_fp16_casts,
+                  specialize_exp_range=args.specialize_exp_range, stream_outer_a=args.stream_outer_a,
+                  pipeline_first_load_only=args.pipeline_first_load_only, paired_b_loads=args.paired_b_loads,
+                  direct_b_loads=args.direct_b_loads, paired_fp16_loads=args.paired_fp16_loads)
     node = socket.gethostname().split('.')[0]
     if node not in {f'c0{i}' for i in range(6)}:
         parser.error('benchmark execution requires c00–c05')
@@ -149,6 +166,12 @@ def main():
                 'triton_commit': lock['triton']['commit'], 'backend_commit': revision,
                 'source_sha256': digest, 'hw_config_hash': hardware_hash,
                 'node': node, 'job_id': os.environ.get('SLURM_JOB_ID'), 'resume_key': key,
+                'host_resources': {'requested_cpus': os.environ.get('SLURM_CPUS_PER_TASK'),
+                    'requested_memory_mb': os.environ.get('SLURM_MEM_PER_NODE'),
+                    'affinity': sorted(os.sched_getaffinity(0)),
+                    'array_job_id': os.environ.get('SLURM_ARRAY_JOB_ID'),
+                    'array_task_id': os.environ.get('SLURM_ARRAY_TASK_ID'),
+                    'simx_flags_sha256': hashlib.sha256((args.build/'sw/runtime/simx_config.stamp').read_bytes()).hexdigest()},
                 'status': 'NOT_RUN', 'correctness': {'max_abs_error': None, 'max_rel_error': None, 'nrmse': None},
                 'performance': {'device_cycles': None, 'retired_instructions': None,
                                 'tcu_utilization': None, 'dxa_utilization': None,
@@ -181,6 +204,17 @@ def main():
                         if args.pack_dot_b: command.append('--pack-dot-b')
                         if args.direct_b_views: command.append('--direct-b-views')
                         if args.relax_readonly_sync: command.append('--relax-readonly-sync')
+                        if args.promote_launch_args: command.append('--promote-launch-args')
+                        if args.direct_dot_a: command.append('--direct-dot-a')
+                        if args.reuse_pointwise_state: command.append('--reuse-pointwise-state')
+                        if args.repack_kmajor_b: command.append('--repack-kmajor-b')
+                        if args.inline_fp16_casts: command.append('--inline-fp16-casts')
+                        if args.specialize_exp_range: command.append('--specialize-exp-range')
+                        if args.stream_outer_a: command.append('--stream-outer-a')
+                        if args.pipeline_first_load_only: command.append('--pipeline-first-load-only')
+                        if args.paired_b_loads: command.append('--paired-b-loads')
+                        if args.direct_b_loads: command.append('--direct-b-loads')
+                        if args.paired_fp16_loads: command.append('--paired-fp16-loads')
                         command.extend(['--attention-layout', args.attention_layout, '--attention-bn', str(args.attention_bn),
                                         '--attention-bo', str(args.attention_bo), '--wgmma-nrc', str(args.wgmma_nrc)])
                     else:
@@ -204,6 +238,10 @@ def main():
                     else:
                         actual = np.fromfile(work/'output.bin', dtype='<f4').reshape(reference.shape)
                         metrics = compare(actual, reference)
+                        metrics.update(compared_elements=int(actual.size), output_shape=list(actual.shape),
+                                       output_sha256=hashlib.sha256(actual.tobytes()).hexdigest(),
+                                       reference_sha256=hashlib.sha256(reference.tobytes()).hexdigest(),
+                                       reference_dtype=str(reference.dtype))
                         record['correctness'] = metrics
                         record['performance'].update(parse_measurement((logs/'run.log').read_text()))
                         if args.simulation_mode == 'functional':

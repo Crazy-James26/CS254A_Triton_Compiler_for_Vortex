@@ -38,6 +38,17 @@ def main():
     parser.add_argument('--attention-bn', type=int, default=8)
     parser.add_argument('--attention-bo', type=int, default=0)
     parser.add_argument('--wgmma-nrc', type=int, choices=[8, 16], default=8)
+    parser.add_argument('--promote-launch-args', action='store_true')
+    parser.add_argument('--direct-dot-a', action='store_true')
+    parser.add_argument('--reuse-pointwise-state', action='store_true')
+    parser.add_argument('--repack-kmajor-b', action='store_true')
+    parser.add_argument('--inline-fp16-casts', action='store_true')
+    parser.add_argument('--specialize-exp-range', action='store_true')
+    parser.add_argument('--stream-outer-a', action='store_true')
+    parser.add_argument('--pipeline-first-load-only', action='store_true')
+    parser.add_argument('--paired-b-loads', action='store_true')
+    parser.add_argument('--direct-b-loads', action='store_true')
+    parser.add_argument('--paired-fp16-loads', action='store_true')
     args = parser.parse_args()
     case = json.loads(args.case_json.read_text())
     workload, shape = case['workload'], case['shape']
@@ -71,12 +82,19 @@ def main():
         grid, arguments = (query_tiles, batch*heads, output_tiles), [*arrays, c]
         key_tiles = sum(math.ceil(min((i+1)*16, sequence)/key_width) for i in range(query_tiles))
         expected_tcu = 64*((key_width//8)*(dimension//8)+(key_width//8)*(output_width//8))*batch*heads*output_tiles*key_tiles
-        expected_dxa = batch*heads*output_tiles*(query_tiles+(2 if args.attention_layout == 'k_major' else 1)*key_tiles)
+        expected_dxa = batch*heads*output_tiles*((0 if args.stream_outer_a else query_tiles)
+                        +(2 if args.attention_layout == 'k_major' else 1)*key_tiles)
     options = dict(enable_wgmma=args.implementation != 'triton_t0',
                    enable_dxa=args.implementation in {'triton_t2', 'triton_t3'},
                    num_stages=2 if args.implementation == 'triton_t3' else 1,
                    reuse_local_buffers=args.reuse_local_buffers or args.implementation == 'triton_t3', pack_dot_b=args.pack_dot_b,
-                   direct_b_views=args.direct_b_views, relax_readonly_sync=args.relax_readonly_sync, wgmma_nrc=args.wgmma_nrc)
+                   direct_b_views=args.direct_b_views, relax_readonly_sync=args.relax_readonly_sync,
+                   wgmma_nrc=args.wgmma_nrc, promote_launch_args=args.promote_launch_args,
+                   direct_dot_a=args.direct_dot_a, reuse_pointwise_state=args.reuse_pointwise_state,
+                   repack_kmajor_b=args.repack_kmajor_b, inline_fp16_casts=args.inline_fp16_casts,
+                   specialize_exp_range=args.specialize_exp_range, stream_outer_a=args.stream_outer_a,
+                   pipeline_first_load_only=args.pipeline_first_load_only, paired_b_loads=args.paired_b_loads,
+                   direct_b_loads=args.direct_b_loads, paired_fp16_loads=args.paired_fp16_loads)
     if workload == 'attention':
         options.update(reuse_local_buffers=args.attention_config != 'split32' or args.implementation == 'triton_t3',
                        enable_fast_math=args.attention_config == 'full_fast')
@@ -89,12 +107,27 @@ def main():
                    warp_count=4, cache_policy='shared_within_slurm_job',
                    cache_directory=os.environ.get('TRITON_CACHE_DIR'))
     metrics['compiler_options'] = options
+    metrics['direct_a_sites'] = compiled.metadata.direct_a_sites
+    metrics['direct_a_full_sites'] = compiled.metadata.direct_a_full_sites
+    metrics['cached_pointwise_values'] = compiled.metadata.cached_pointwise_values
+    metrics['reused_pointwise_buffers'] = compiled.metadata.reused_pointwise_buffers
+    metrics['elided_loop_yields'] = compiled.metadata.elided_loop_yields
+    metrics['repacked_b_tiles'] = compiled.metadata.repacked_b_tiles
+    metrics['inline_fp16_sites'] = compiled.metadata.inline_fp16_sites
+    metrics['specialized_exp_sites'] = compiled.metadata.specialized_exp_sites
+    metrics['streamed_outer_a_sites'] = compiled.metadata.streamed_outer_a_sites
+    metrics['outer_a_region_safe'] = compiled.metadata.outer_a_region_safe
+    metrics['paired_b_sites'] = compiled.metadata.paired_b_sites
+    metrics['direct_b_load_sites'] = compiled.metadata.direct_b_load_sites
+    metrics['paired_fp16_sites'] = compiled.metadata.paired_fp16_sites
+    if workload == 'attention' and args.stream_outer_a and compiled.metadata.streamed_outer_a_sites != 1:
+        raise RuntimeError('attention requested outer Q streaming but its proof did not match')
     for extension, value in compiled.asm.items():
         output = args.logs/f'{workload}.{extension}'
         if isinstance(value, bytes): output.write_bytes(value)
         else: output.write_text(value)
     artifacts = Path(compiled.metadata.artifact_directory)
-    for name in ['kernel.elf', 'kernel.dump', 'commands.jsonl', 'tools.log', 'fp32_math.h']:
+    for name in ['kernel.elf', 'kernel.dump', 'commands.jsonl', 'tools.log', 'fp32_math.h', 'b_pack.h', 'fp16_round.h']:
         if (artifacts/name).exists(): shutil.copy2(artifacts/name, args.logs/name)
     metadata = compiled.metadata._asdict()
     metadata['target'] = vars(metadata['target'])
@@ -121,8 +154,10 @@ def main():
         raise RuntimeError(f'TCU counter disagrees with tile expansion: {metrics}')
     if not options['enable_wgmma'] and measured['tcu_retired_uops'] != 0:
         raise RuntimeError('T0 unexpectedly executed tensor instructions')
-    if options['enable_dxa'] and len(compiled.metadata.dxa_descriptors) != (3 if workload == 'attention' and args.attention_layout == 'k_major' else 2):
-        raise RuntimeError('T2 requires the two expected proven DXA descriptors')
+    expected_descriptors = (3 if workload == 'attention' and args.attention_layout == 'k_major' else 2)
+    expected_descriptors -= int(workload == 'attention' and args.stream_outer_a)
+    if options['enable_dxa'] and len(compiled.metadata.dxa_descriptors) != expected_descriptors:
+        raise RuntimeError('DXA descriptor count disagrees with the selected schedule')
     expected_dxa = expected_dxa if options['enable_dxa'] else 0
     metrics['expected_dxa_transfers'] = expected_dxa
     if measured['dxa_transfers'] != expected_dxa:

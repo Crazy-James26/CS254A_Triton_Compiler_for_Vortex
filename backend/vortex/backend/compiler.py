@@ -38,6 +38,17 @@ class VortexOptions:
     direct_b_views: bool = False
     relax_readonly_sync: bool = False
     wgmma_nrc: int = 8
+    promote_launch_args: bool = False
+    direct_dot_a: bool = False
+    reuse_pointwise_state: bool = False
+    repack_kmajor_b: bool = False
+    inline_fp16_casts: bool = False
+    specialize_exp_range: bool = False
+    stream_outer_a: bool = False
+    pipeline_first_load_only: bool = False
+    paired_b_loads: bool = False
+    direct_b_loads: bool = False
+    paired_fp16_loads: bool = False
 
     def hash(self):
         return hashlib.sha256(json.dumps(asdict(self), sort_keys=True).encode()).hexdigest()
@@ -74,6 +85,18 @@ class VortexBackend(BaseBackend):
             raise ValueError('two-stage scheduling requires DXA and local buffer reuse')
         if result.pack_dot_b and not result.enable_wgmma:
             raise ValueError('B packing requires the tensor path')
+        if result.direct_dot_a and not result.enable_wgmma:
+            raise ValueError('direct A fragments require the tensor path')
+        if result.stream_outer_a and not result.enable_wgmma:
+            raise ValueError('outer A streaming requires the tensor path')
+        if result.pipeline_first_load_only and result.num_stages != 2:
+            raise ValueError('first-load pipelining requires two-stage scheduling')
+        if result.paired_b_loads and not result.pack_dot_b:
+            raise ValueError('paired B reads require packed B lowering')
+        if result.direct_b_loads and not result.enable_wgmma:
+            raise ValueError('direct B loads require the tensor path')
+        if result.repack_kmajor_b and not result.enable_wgmma:
+            raise ValueError('B layout packing requires the tensor path')
         if result.wgmma_nrc not in {8, 16}:
             raise ValueError('supported WGMMA accumulator register counts are 8 and 16')
         return result
@@ -105,7 +128,12 @@ class VortexBackend(BaseBackend):
         lowering = Lowerer(str(module), options.num_warps, options.enable_wgmma,
                            options.enable_dxa, options.reuse_local_buffers, options.enable_fast_math,
                            options.pack_dot_b, options.num_stages,
-                           options.direct_b_views, options.relax_readonly_sync, options.wgmma_nrc)
+                           options.direct_b_views, options.relax_readonly_sync, options.wgmma_nrc,
+                           options.promote_launch_args, options.direct_dot_a,
+                           options.reuse_pointwise_state, options.repack_kmajor_b,
+                           options.inline_fp16_casts, options.specialize_exp_range,
+                           options.stream_outer_a, options.pipeline_first_load_only, options.paired_b_loads,
+                           options.direct_b_loads, options.paired_fp16_loads)
         source = lowering.lower()
         metadata.update(lowering.metadata)
         return source
@@ -159,6 +187,10 @@ class VortexBackend(BaseBackend):
         source.write_text(source_text)
         if 'fp32_math.h' in source_text:
             (directory/'fp32_math.h').write_bytes((PROJECT/'backend/vortex/runtime/fp32_math.h').read_bytes())
+        if 'b_pack.h' in source_text:
+            (directory/'b_pack.h').write_bytes((PROJECT/'backend/vortex/runtime/b_pack.h').read_bytes())
+        if 'fp16_round.h' in source_text:
+            (directory/'fp16_round.h').write_bytes((PROJECT/'backend/vortex/runtime/fp16_round.h').read_bytes())
         _, _, tools = cls.paths()
         cls.run_tool([str(tools/'llvm-vortex/bin/clang++'), *cls.flags(), '-std=c++17',
                       '-ffp-contract='+('fast' if metadata['enable_fp_fusion'] else 'off'),

@@ -6,7 +6,7 @@
 #SBATCH --nodelist=c04
 #SBATCH --nodes=1
 #SBATCH --ntasks=1
-#SBATCH --cpus-per-task=1
+#SBATCH --cpus-per-task=8
 #SBATCH --mem=1G
 #SBATCH --time=01:00:00
 #SBATCH --output=/home/jameszhang23/CS254/Triton_2_Vortex_Compiler/experiments/runs/optimization-%j.log
@@ -23,7 +23,7 @@ cd "$work"
 
 run_case() {
     "$python" "$project/benchmarks/run.py" --build "$TRITON_VORTEX_BUILD" \
-        --scratch "$work/cases" --phase "$round" --timeout 1800 "$@"
+        --scratch "$work/cases" --phase "$round" --timeout 1200 "$@"
 }
 
 round=${1:?round required}
@@ -47,7 +47,7 @@ R2)
     run_case --implementation triton_t1 --reuse-local-buffers --pack-dot-b --gemm-bk "$depth" \
         --case gemm_64 --case gemm_256
     "$python" "$project/benchmarks/run.py" --build "$TRITON_VORTEX_BUILD" \
-        --scratch "$work/cases" --phase R2 --timeout 7200 --implementation triton_t2 \
+        --scratch "$work/cases" --phase R2 --timeout 1200 --implementation triton_t2 \
         --reuse-local-buffers --gemm-bk "$depth" --case gemm_1024
     ;;
 *) echo "Unknown round: $round"; exit 1 ;;

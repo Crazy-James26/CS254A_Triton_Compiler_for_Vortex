@@ -31,3 +31,21 @@ static inline float vortex_exp(float x) {
   if (n < -126) return (p*vortex_exp_bits(uint32_t(n+151) << 23))*0x1p-24f;
   return p*vortex_exp_bits(uint32_t(n+127) << 23);
 }
+
+// A guarded normal-result path; the polynomial and evaluation order stay intact.
+static inline float vortex_exp_nonpositive(float x) {
+  if (!(x >= -87.0f && x <= 0.0f)) return vortex_exp(x);
+  float z = x*1.4426950408889634f;
+  int32_t n = static_cast<int32_t>(z-0.5f);
+  float r = (x-n*0.693145751953125f)-n*1.428606765330187e-6f;
+  float p = 1.0f/40320.0f;
+  p = 1.0f/5040.0f+r*p;
+  p = 1.0f/720.0f+r*p;
+  p = 1.0f/120.0f+r*p;
+  p = 1.0f/24.0f+r*p;
+  p = 1.0f/6.0f+r*p;
+  p = 0.5f+r*p;
+  p = 1.0f+r*p;
+  p = 1.0f+r*p;
+  return p*vortex_exp_bits(uint32_t(n+127) << 23);
+}

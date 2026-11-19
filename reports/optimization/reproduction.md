@@ -1,3 +1,8 @@
+> New simulations now request eight CPUs and use a1200-second process deadline.
+> Historical R1–R5 measurements used longer budgets; their frozen data remain
+> unchanged. The current full matrix and CPU scaling evidence are in
+> [baseline completion](../baseline20/coverage.md) and [CPU measurements](../baseline20/cpu_scaling.md).
+
 # Reproducing the optimization rounds
 
 Run from `/home/jameszhang23/CS254/Triton_2_Vortex_Compiler`. Use the pinned
