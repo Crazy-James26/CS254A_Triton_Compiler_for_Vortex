@@ -1199,3 +1199,23 @@ frontend (Python AST to TTIR) is 0.21-0.23 s, the TTIR-to-C++ lowering 7 ms
 assembly, assemble and link twice) 0.84-0.98 s. The binaries have the sizes of
 the reported runs (5,616, 10,048 and 8,128 bytes), so these are the same
 compilations. No source of the compiler changed.
+
+## 2026-12-09 — Rerun script for the final report
+
+`scripts/reproduce_report.sh quick|full` reruns the measurements of the final
+report on timed SimX and `scripts/report_results.py` prints them as tables and
+compares each cycle count with `experiments/local/manifests/report.json`. The
+manifest lists the benchmark cells (hand-written and generated GEMM and
+attention, tiers T0, T1 and T3) and the recorded values of the runs that go
+through `scripts/gemm_causes` and `scripts/scaling_causes`. Only records
+appended since the script started are compared, because `experiments/local/`
+already holds the records of the earlier runs. No source of the compiler,
+kernels, baselines or runner changed.
+
+Verification on 2026-12-09, in a fresh clone of branch `report-final` at commit
+`a0927ad`: `scripts/local_setup.sh` passed (86,043 cycles), `quick` printed 56
+values, all equal to the recorded ones, and `scripts/local_tests.py` passed 239
+of 239 tests. The `full` mode was not run in this repository. It was run on a
+standalone copy of the same code, where it printed 83 values, all equal (run
+time 2 h 3 min on 12 cores), including T0 on GEMM 256 at 254,727,770 cycles,
+the value of the cluster run.
