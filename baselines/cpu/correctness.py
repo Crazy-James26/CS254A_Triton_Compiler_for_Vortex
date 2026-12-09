@@ -1,7 +1,12 @@
 import numpy as np
 
 
-def compare(actual, reference, atol=0.003, rtol=0.003):
+# The original 0.003 bounds were 8-16% of a typical attention output (median
+# magnitude about 0.03 with the default inputs). Across every recorded run,
+# including wide-range inputs, the worst error is 8.2e-5 for compiler-generated
+# kernels and 4.1e-4 for the hand-written pipeline, so 0.001 keeps margin for
+# FP16 probability rounding while rejecting errors the old bound let through.
+def compare(actual, reference, atol=0.001, rtol=0.001):
     actual = np.asarray(actual, dtype=np.float64)
     reference = np.asarray(reference, dtype=np.float64)
     if actual.shape != reference.shape:

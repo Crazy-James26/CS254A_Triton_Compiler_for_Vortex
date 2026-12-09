@@ -38,7 +38,8 @@ class EndToEnd(unittest.TestCase):
                         seed=None, expected_tcu=None, expected_probes=None, validator=None):
         phase = os.environ.get('TRITON_OPT_PHASE', self.phase)
         run_id = f'{phase.lower()}_{function.__name__}_{uuid.uuid4().hex}'
-        logs = PROJECT/'experiments/runs'/phase/run_id
+        evidence = Path(os.environ.get('TRITON_VORTEX_EVIDENCE', PROJECT/'experiments'))
+        logs = evidence/'runs'/phase/run_id
         logs.mkdir(parents=True)
         lock = json.loads((PROJECT/'environment.lock').read_text())
         hardware = json.loads((PROJECT/'experiments/configs/vortex.json').read_text())
@@ -125,7 +126,7 @@ class EndToEnd(unittest.TestCase):
             raise
         finally:
             (logs/'result.json').write_text(json.dumps(record, indent=2, default=str)+'\n')
-            append([record])
+            append([record], evidence/'results.jsonl')
         return record
 
     def test_01_copy_and_tail(self):

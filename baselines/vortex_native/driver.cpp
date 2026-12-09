@@ -30,6 +30,10 @@ int main(int argc, char** argv) {
 #ifdef WORKLOAD_GEMM
     using cfg = vortex::tensor::wgmma_config_t<VX_CFG_NUM_THREADS,
                   vortex::tensor::fp16, vortex::tensor::fp32, 8>;
+#ifndef TILE_KD
+#define TILE_KD cfg::tileK   // upstream kernel: one WGMMA step per DXA transfer
+#endif
+    const uint32_t tile_k = TILE_KD;
     kernel_arg_t arg{};
     arg.M = std::stoul(argv[4]); arg.N = std::stoul(argv[5]); arg.K = std::stoul(argv[6]);
     uint64_t warps = 0, issue = 0, threads = 0;
@@ -40,7 +44,7 @@ int main(int argc, char** argv) {
       throw std::runtime_error("runtime/application configuration mismatch");
     const uint32_t cta_m = issue * cfg::xtileM;
     arg.mc_group_size = warps / issue;
-    if (arg.M % (cta_m * arg.mc_group_size) || arg.N % cfg::xtileN || arg.K % cfg::tileK)
+    if (arg.M % (cta_m * arg.mc_group_size) || arg.N % cfg::xtileN || arg.K % tile_k)
       throw std::runtime_error("unsupported native multicast tile boundary");
     auto a = read_input(input+"/a.bin", size_t(arg.M)*arg.K*2);
     auto b = read_input(input+"/b.bin", size_t(arg.K)*arg.N*2);
@@ -50,12 +54,12 @@ int main(int argc, char** argv) {
     output = session.allocate(output_count*4, VX_MEM_WRITE, arg.C_addr);
     session.upload(a_buffer, a); session.upload(b_buffer, b);
     check(vortex::dxa::program_2d(session.device, 0, arg.A_addr, arg.K, arg.M,
-                                 arg.K*2, cfg::tileK, cta_m, 2));
+                                 arg.K*2, tile_k, cta_m, 2));
     check(vortex::dxa::program_2d(session.device, 1, arg.B_addr, arg.N, arg.K,
-                                 arg.N*2, cfg::xtileN, cfg::tileK, 2));
+                                 arg.N*2, cfg::xtileN, tile_k, 2));
     check(vortex::dxa::set_layout(session.device, 1, vortex::dxa::Layout::BlockMajor, 2, 2));
     check(vortex::dxa::set_tile_geometry(session.device, 1, cfg::tcN, cfg::b_blk_k));
-    launch.lmem_size = (cta_m + cfg::xtileN)*cfg::tileK*2;
+    launch.lmem_size = (cta_m + cfg::xtileN)*tile_k*2;
     check(vortex::dxa::set_multicast(session.device, 1, launch.lmem_size));
     launch.args_host = &arg; launch.args_size = sizeof(arg); launch.ndim = 2;
     launch.grid_dim[0] = arg.N / cfg::xtileN; launch.grid_dim[1] = arg.M / cta_m;
@@ -91,8 +95,7 @@ int main(int argc, char** argv) {
     }
 #endif
     session.download(output, argv[3], output_count);
-    std::cout << "MEASUREMENT {\"device_cycles\":" << session.cycles
-              << ",\"retired_instructions\":" << session.instructions << "}\n";
+    session.measurement();
     return 0;
   } catch (const std::exception& error) {
     std::cerr << "ERROR: " << error.what() << '\n';

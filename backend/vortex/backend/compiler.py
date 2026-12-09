@@ -141,12 +141,14 @@ class VortexBackend(BaseBackend):
     @staticmethod
     def paths():
         build = Path(os.environ['TRITON_VORTEX_BUILD']).resolve()
-        if not str(build).startswith('/scratch/jameszhang23/Triton_2_Vortex_Compiler/'):
+        # TRITON_VORTEX_LOCAL=1 lifts the cluster-only path rule for a workstation build.
+        local = os.environ.get('TRITON_VORTEX_LOCAL') == '1'
+        if not local and not str(build).startswith('/scratch/jameszhang23/Triton_2_Vortex_Compiler/'):
             raise ValueError('Vortex builds must live in project scratch')
         config = (build/'config.mk').read_text()
         match = re.search(r'^VORTEX_HOME \?= (.+)$', config, re.MULTILINE)
         source = Path(match[1])
-        tools = Path('/home/jameszhang23/CS254/vortex-tools')
+        tools = Path(os.environ.get('TRITON_VORTEX_TOOLS', '/home/jameszhang23/CS254/vortex-tools'))
         return build, source, tools
 
     @classmethod

@@ -4,6 +4,17 @@ Jiahao Zhang and Qiangsheng Yin — CS254
 
 Evidence snapshot: 2026-11-13T03:52:18.617983+00:00. Provisional: False.
 
+> **Correction, 2026-12-06.** The native/Triton ratios in this report compare
+> unequal configurations: native GEMM uses DXA tile depth 8 against 64 for T2,
+> and native attention uses libm `expf` against a polynomial. At equal tile
+> depth T2 GEMM runs at 95–120% of the hand-written kernel's speed, and against
+> a hand-written attention pipeline with the same exp and FP16 rounding T2 runs
+> at 65–113%. The statements below that RTL never ran and that TCU/DXA
+> utilization is null are also superseded. See the
+> [course report](course_report.md) and the
+> [verification tables](local_verification/README.md). The cycle counts in
+> this report are unchanged and were reproduced exactly.
+
 ## Scope and outcome
 
 The selected T1/T2/T3 matrix has 45/45 complete timed SimX runs with full CPU-output checks.

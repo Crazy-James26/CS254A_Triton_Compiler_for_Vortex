@@ -12,6 +12,31 @@
 - Direct SSH requires a valid Slurm allocation. Use independent jobs for this
   project and preserve the user's unrelated workloads.
 
+## Found and resolved in local verification (2026-12-06)
+
+- Global stores had no barrier. A store followed by a load, dot or store with a
+  different element-to-thread mapping could observe or lose another warp's
+  write. Fixed in backend/vortex/lowering.py; tests/compiler/test_store_sync.py
+  fails on the delivered compiler (8 of 9 cases) and passes now. The final
+  benchmark kernels were not affected: their generated C++ is unchanged.
+- The numerical tolerance 0.003 was 8–16% of a typical attention output. It is
+  now 0.001, with measured worst errors of 8.2e-5 (compiler) and 4.1e-4 (native).
+- RTL cross-check: the "RTL never reached kernel execution" entries below
+  describe the cluster attempts. A local Verilator 5.050 build runs four
+  generated binaries; all match the CPU reference (experiments/local/rtl/).
+- TCU/DXA utilization was null. It is now derived from MPM counters; the
+  definitions are in reports/local_verification/README.md section 7.
+- Speedup claims against native baselines compared unequal configurations. See
+  reports/course_report.md for equal-depth GEMM and matched-math attention.
+
+## Still open after local verification
+
+- Attention tiles are bounded by the 16,384-byte local store: at D=128 only
+  BN=8 fits for T2, and T3 needs its first-load-only pipelining flag to fit.
+- T3 (two-stage pipeline) is slower than T2 on GEMM at equal tile (about 29%).
+- The compiler does not use DXA multicast; the hand-written GEMM does.
+- No FPGA run, no torch.compile path, one core only.
+
 ## Build and probe failures retained
 
 | Job | Failure | Diagnosis / action | State |

@@ -9,8 +9,8 @@ import re
 PROJECT = Path(__file__).resolve().parents[1]
 
 
-def append(records):
-    path = PROJECT/'experiments/results.jsonl'
+def append(records, path=None):
+    path = path or PROJECT/'experiments/results.jsonl'
     with path.open('a+') as output:
         fcntl.flock(output, fcntl.LOCK_EX)
         output.seek(0)

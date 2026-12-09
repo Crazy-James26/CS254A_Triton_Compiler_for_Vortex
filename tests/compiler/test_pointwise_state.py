@@ -95,7 +95,10 @@ def half_special_patterns():
 
 def half_reference_path():
     project = Path(__file__).resolve().parents[2]
-    return project/'experiments/runs/R8_CHECK'/f"suite-{os.environ['SLURM_JOB_ID']}"/'half_special_reference.npy'
+    evidence = Path(os.environ.get('TRITON_VORTEX_EVIDENCE', project/'experiments'))
+    directory = evidence/'runs/R8_CHECK'/f"suite-{os.environ.get('SLURM_JOB_ID', 'local')}"
+    directory.mkdir(parents=True, exist_ok=True)
+    return directory/'half_special_reference.npy'
 
 
 class HalfReference(unittest.TestCase):

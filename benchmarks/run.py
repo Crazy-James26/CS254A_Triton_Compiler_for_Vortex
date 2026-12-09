@@ -56,14 +56,17 @@ def main():
     parser.add_argument('--build', type=Path, required=True)
     parser.add_argument('--scratch', type=Path, required=True)
     parser.add_argument('--case', action='append')
-    parser.add_argument('--pattern', default='random', choices=['random', 'zeros', 'structured', 'constant'])
+    parser.add_argument('--pattern', default='random',
+                        choices=['random', 'zeros', 'structured', 'constant', 'wide', 'peaked', 'extreme'])
     parser.add_argument('--seed', type=int, default=0)
     parser.add_argument('--timeout', type=float, default=180)
     parser.add_argument('--repeats', type=int, default=1)
     parser.add_argument('--warmup', type=int, default=0)
     parser.add_argument('--resume', action='store_true')
     parser.add_argument('--implementation', default='auto',
-                        choices=['auto', 'native_unfused', 'native_unfused_tcu', 'native_wgmma_dxa', 'triton_t0', 'triton_t1', 'triton_t2', 'triton_t3'])
+                        choices=['auto', 'native_unfused', 'native_unfused_tcu', 'native_wgmma_dxa',
+                                 'native_wgmma_dxa_k64', 'native_unfused_tcu_fastexp', 'native_unfused_tcu_fastmath',
+                                 'triton_t0', 'triton_t1', 'triton_t2', 'triton_t3'])
     parser.add_argument('--phase', default='P1')
     parser.add_argument('--simulation-mode', choices=['timed', 'functional'], default='timed')
     parser.add_argument('--attention-config', choices=['split32', 'full', 'full_fast'], default='full_fast')
@@ -98,10 +101,11 @@ def main():
                   pipeline_first_load_only=args.pipeline_first_load_only, paired_b_loads=args.paired_b_loads,
                   direct_b_loads=args.direct_b_loads, paired_fp16_loads=args.paired_fp16_loads)
     node = socket.gethostname().split('.')[0]
-    if node not in {f'c0{i}' for i in range(6)}:
+    local = os.environ.get('TRITON_VORTEX_LOCAL') == '1'
+    if not local and node not in {f'c0{i}' for i in range(6)}:
         parser.error('benchmark execution requires c00–c05')
     scratch = args.scratch.resolve()
-    if not scratch.is_relative_to(Path('/scratch/jameszhang23/Triton_2_Vortex_Compiler')):
+    if not local and not scratch.is_relative_to(Path('/scratch/jameszhang23/Triton_2_Vortex_Compiler')):
         parser.error('scratch must be a directory owned by this project')
     if args.timeout <= 0 or args.repeats < 1 or args.warmup < 0:
         parser.error('invalid timeout/repetition count')
@@ -122,9 +126,13 @@ def main():
     if selected - {c['id'] for c in cases}:
         parser.error('unknown case: '+str(selected - {c['id'] for c in cases}))
     previous = []
-    registry_path = PROJECT/'experiments/configs/native_artifacts.json'
+    # Workstation runs keep their own evidence tree and native registry so the
+    # archived cluster ledger is never appended to or overwritten.
+    evidence = Path(os.environ.get('TRITON_VORTEX_EVIDENCE', PROJECT/'experiments')).resolve()
+    registry_path = Path(os.environ.get('TRITON_VORTEX_NATIVE_REGISTRY',
+                                        PROJECT/'experiments/configs/native_artifacts.json'))
     registry = json.loads(registry_path.read_text()) if registry_path.exists() else {}
-    results_path = PROJECT/'experiments/results.jsonl'
+    results_path = evidence/'results.jsonl'
     if results_path.exists():
         previous = load_records(results_path)
     for case in cases:
@@ -140,12 +148,12 @@ def main():
                 continue
             stamp = dt.datetime.now(dt.timezone.utc).strftime('%Y%m%dT%H%M%S%fZ')
             run_id = f'{case["id"]}_{stamp}_{uuid.uuid4().hex[:8]}'
-            logs = PROJECT/'experiments/runs'/args.phase/run_id
+            logs = evidence/'runs'/args.phase/run_id
             logs.mkdir(parents=True)
             work = scratch/run_id
             work.mkdir()
             workload, shape = case['workload'], case['shape']
-            target = 'attention_tcu' if implementation == 'native_unfused_tcu' else workload
+            target = 'attention_tcu' if implementation.startswith('native_unfused_tcu') else workload
             binary_dir = args.build/'tests/regression'/f'project_{target}'
             executable = binary_dir/f'native_{target}'
             artifact = registry.get(implementation)
@@ -180,9 +188,11 @@ def main():
             if artifact:
                 record['native_build'] = artifact
             try:
-                if ((workload == 'gemm' and implementation not in {'native_wgmma_dxa', 'triton_t0', 'triton_t1', 'triton_t2', 'triton_t3'})
-                        or (workload == 'attention' and implementation == 'native_wgmma_dxa')):
+                if ((workload == 'gemm' and implementation not in {'native_wgmma_dxa', 'native_wgmma_dxa_k64', 'triton_t0', 'triton_t1', 'triton_t2', 'triton_t3'})
+                        or (workload == 'attention' and implementation.startswith('native_wgmma_dxa'))):
                     record.update(status='UNSUPPORTED', reason='implementation does not implement this workload')
+                elif workload == 'gemm' and implementation == 'native_wgmma_dxa_k64' and (shape['M'] % 64 or shape['N'] % 8 or shape['K'] % 64):
+                    record.update(status='UNSUPPORTED', reason='deep-tile multicast requires M%64=N%8=K%64=0')
                 elif workload == 'gemm' and implementation == 'native_wgmma_dxa' and (shape['M'] % 64 or shape['N'] % 8 or shape['K'] % 8):
                     record.update(status='UNSUPPORTED', reason='upstream multicast requires M%64=N%8=K%8=0')
                 else:
@@ -257,7 +267,7 @@ def main():
                 record.update(status='FAIL', reason=f'{type(error).__name__}: {error}')
                 (logs/'exception.txt').write_text(record['reason']+'\n')
             (logs/'result.json').write_text(json.dumps(record, indent=2)+'\n')
-            append([record])
+            append([record], results_path)
             print(f'{run_id}: {record["status"]}', flush=True)
             # Inputs are deterministic; retain failure evidence, discard disposable I/O.
             for path in work.glob('*.bin'):

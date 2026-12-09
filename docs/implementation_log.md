@@ -1044,3 +1044,158 @@ Crazy-James26/CS254A_Triton_Compiler_for_Vortex. Preserve existing local history
 The requested HTTPS origin remains stored; existing SSH authentication can
 perform the initial push through a command-scoped rewrite. Build the home
 dist/ source package from the committed tree after validation.
+
+
+## 2026-12-06 — Workstation verification, store-ordering fix and matched baselines
+
+Branch `local-verification`. The pinned sources, the v3.0.1 toolchain and the
+project hardware configuration were built on one Linux workstation
+(docs/reproduce_local.md). `TRITON_VORTEX_LOCAL=1` lifts the c00–c05 and
+scratch-path checks; without it compiler, driver and runner behave as before.
+New evidence goes to experiments/local/ and the archived ledger
+experiments/results.jsonl is not appended to. Generated tables are in
+reports/local_verification/; the summary is reports/course_report.md.
+
+Reproduction. Archived final-table cells rerun locally return the archived
+device cycles exactly (count and list in reports/local_verification/). The 209
+existing test methods pass.
+
+Compiler defect fixed. The cooperative lowering gives element i of every tensor
+to thread i mod 16 and emitted no barrier after a global store. A later load,
+dot or store with a different element-to-thread mapping could read or overwrite
+an address before its owner had written it. tests/compiler/test_store_sync.py
+shows it: 8 of 9 new cases fail on the delivered compiler (T0, T1 and T2). The
+lowering now emits `__syncthreads()` after every global store except when the
+store is the last global memory access of the kernel and outside a loop.
+Regenerated C++ for 124 archived R10 runs is byte-identical, because the
+benchmark kernels end in one final store, so no archived measurement changes.
+All 239 test methods pass on the final source.
+
+Correctness criterion. baselines/cpu/correctness.py now uses atol=rtol=0.001
+instead of 0.003. The worst error over all recorded local runs is 8.2e-5 for
+compiler-generated kernels and 4.1e-4 for the hand-written attention pipeline.
+Inputs now include wide-range GEMM values and peaked/extreme attention scores
+(score standard deviation 5.3 and 47.9, against 0.08 for the default inputs),
+plus two further random seeds and rectangular/masked shapes.
+
+Matched baselines. New native builds: the upstream multicast GEMM kernel with a
+64-deep DXA tile (`native_wgmma_dxa_k64`), and the unfused attention pipeline
+with the compiler's polynomial exp (`native_unfused_tcu_fastexp`) and also its
+inline FP32-to-FP16 rounding (`native_unfused_tcu_fastmath`). Triton T2 was also
+run at BK=8. The earlier headline ratios compared different tile depths (GEMM)
+and different exp implementations (attention); see reports/course_report.md.
+
+Ablation and tiles. T1/T2/T3 were rerun with one flag set and one tile.
+scripts/autotune.py sweeps tile candidates and writes the fastest numerically
+passing tile per case to experiments/configs/autotuned_tiles.json.
+
+Counters. The driver and native session now read scheduler, barrier-stall, TCU
+dispatch and DXA latency counters. DXA and TCU class counters reset at each
+launch; core class counters accumulate. The native session sums accordingly.
+Cycle counts are unchanged by the extra reads (86,043 and 88,808 at 64^3).
+
+RTL. The Verilator runtime builds locally with Verilator 5.050 and the same
+tensor/DXA configuration (build/local/rtl_build.sh). scripts/local_rtl_check.py
+runs four Triton-generated binaries on SimX and RTL; all match the CPU reference
+at 1e-4 and RTL cycles are within 3% of SimX. SimX and RTL outputs are not
+bit-identical (differences near 1e-7).
+
+scripts/verify_repository.py still fails on this branch with "measured core
+source changed", as intended: the archive belongs to the frozen source. It
+passes on a clean export of the last commit, and `--allow-changed-core` runs the
+remaining checks while printing the mismatch.
+
+Not done: FPGA runs, torch.compile integration, multi-core configurations.
+
+GEMM 2048 (2026-12-06). Phase L5_GEMM2048 finished: the hand-written K=64
+kernel took 2,142,772,504 cycles and Triton T2 (BK=64, final flags) took
+1,750,427,944, so T2 runs at 122% of hand-tuned speed. Both pass the float64
+reference (max abs error 1.9e-5) and their output hashes are identical. One
+run each; depth 8, T1 and T3 were not run at this size. scripts/local_report.py
+was rerun and reports/course_report.md sections 1, 2, 5.1, 5.5 and 6 updated.
+
+GEMM causes (2026-12-06). scripts/gemm_causes/ measures why T2 is ahead of the
+hand-written GEMM at tile depth 64 and behind at depth 8, one change at a time.
+kernel.cpp is a parameterized copy of the hand-written kernel (TILE_KD, A_REG,
+NO_MCAST); with TILE_KD=64 A_REG=0 NO_MCAST=0 it builds the same kernel.vxbin
+as gemm_deep and reproduces its cycles (84,342 / 578,238 / 4,318,645).
+build_native.sh patches a copy of the baseline driver for NO_MCAST; the
+baseline sources are not edited. run_triton.py applies text edits to the
+generated C++ (join, regacc, nostepsync); these are what-if edits, not compiler
+changes. Records: experiments/local/gemm_causes/records.jsonl (N = 64 to 256
+from run.sh; N >= 512 from the same scripts before they were moved into the
+project, same kernel hashes). All variants pass with bit-identical outputs.
+Findings: (1) multicast slows the hand-written kernel 10-19% at depth 64 and
+24-28% at depth 8 in this configuration, and the Vortex kernel without
+multicast (sgemm_tcu_wg_dxa, run_upstream.sh) takes 20-27% fewer cycles than
+the multicast kernel; (2) gemm_deep passes A as a memory
+descriptor, unlike the upstream kernel, and is 3-8% faster with A in registers;
+(3) with both changed T2 is at 74% (N = 64) to 100% (N = 1024) of the
+hand-written kernel; (4) T2 at depth 8 loses 32-39% to reloading the accumulator
+from local memory every K tile. reports/course_report.md sections 1, 5.1, 6
+and the new 5.1.1 were updated; the sentence that the comparison "does not
+favor the compiler" was wrong and is removed. The header comment of
+baselines/vortex_native/gemm_deep/kernel.cpp still says the tile depth is its
+only change; the file was left untouched because it is a measured baseline.
+
+Scaling causes (2026-12-07). scripts/scaling_causes/ measures why the cycle
+ratios change with tile depth, multicast and problem size. kernel.cpp extends
+the gemm_causes kernel with SYNC_ONLY (the cluster still meets at the group
+barrier but every CTA fetches its own B tile) and PROFILE (the first warp of
+each CTA reads mcycle at the phase boundaries and thread 0 writes the totals
+behind C). build_native.sh patches copies of the baseline driver and session.h
+(extra counters, room for the profile); the baseline sources are not edited.
+run_triton.py applies two what-if edits to the generated C++: profile (the same
+timestamps) and noloop (the K loop or key loop never runs). They are not
+compiler changes. Records: experiments/local/scaling_causes/records.jsonl, 147
+runs, all correct; summarize.py prints the tables. The plain attention runs
+regenerate the reported source and cycle counts exactly (3,333,343 at S=64,
+D=64). Profiled runs take 7-28% more cycles than plain runs, mostly from the
+write of the profile after the last timestamp; the phase totals of a profiled
+depth-64 run add up to within 2% of the plain run, those of a depth-8 run to
+9-16% more, so depth-8 phase numbers are approximate.
+Findings: (1) T2 GEMM at BK=8 against BK=64 does the same 64-wide WGMMA work
+and moves the same bytes; only the per-K-step overhead (about 1.2k cycles of a
+1.9k-cycle step) is paid 8 times, so the ratio is 1.6x to 2.1x, not 8x. BK=128
+would need 2 blocks' worth of the 16 KB local memory per block. (2) Multicast
+costs 12-23% at depth 64 and 32-34% at depth 8; the rendezvous alone accounts
+for 48-62% of that at depth 64 and 63-79% at depth 8, and 94-98% of the added
+cycles are core-idle cycles. (3) T2 pays about 4.4k block-cycles once
+per block (zeroing the accumulator, masked element-wise C store) against about
+1.0k for the hand-written kernel, and the same cycles per K tile; with one K
+tile per block at N=64 that is the whole 74%, and deepening K alone at a fixed
+64 x 64 output moves the ratio from 74% to 99%. (4) The T2 attention kernel
+needs 15,744-16,000 bytes of local memory, so the dispatcher runs one block at
+a time (4 of 16 warps active); it pays 24.8k (D=64) or 48.9k (D=128) cycles
+once per block, 24-32% of the run at S=64 and about 3% at S=1024, and its
+causal skipping is coarse at small S (1.5x the needed key tiles at S=64,
+1.03x at S=1024). The report and slides were not changed.
+
+T3 against T2 (2026-12-07, same scripts, stage "pipeline"; 190 records in
+total, all correct). run_triton.py gained three names that change the compile
+or the launch: t3 (num_stages=2), relax (relax_readonly_sync) and lmemNNNN
+(launch with a larger local-memory claim; the generated code is unchanged).
+The T3 runs reproduce the recorded cycles within 0.1%. Findings: T3 at BK=64
+needs 6,656 bytes of local memory per block (two copies of each tile) against
+3,584 for T2, so the dispatcher runs two blocks at once instead of four (8
+instead of 15-16 active warps). T2's unchanged code launched with a 6,656-byte
+claim is 1.21-1.31x slower than normal T2; T3 is 1.28-1.29x. At a depth where
+both tiers run four blocks (BK=32) T3 is 2-3% faster than T2; at BK=16 and 8
+it is 6-8% slower. The profile shows the prefetch does shorten the wait for
+tiles (1,452 to 848 cycles per K tile at N=256) but the tensor steps get
+longer by about as much (2,800 to 3,316). T2 at BK=128 uses the same 6,656
+bytes and matches T2 at BK=64 at N=512, 22% ahead of T3.
+
+Compile time (2026-12-08, scripts/compile_time/measure.py; 15 records in
+experiments/local/compile_time/records.jsonl). The course sheet lists compile
+time as a measurement and the reports had none beyond the per-run
+compile_time_ms field, which is taken while six jobs run in parallel. The
+script compiles one kernel into an empty Triton cache with the options of the
+reported T2 runs and times each backend stage; nothing is simulated. Five cold
+compilations each, run one at a time on the workstation, median: GEMM (BK=64)
+1.06 s, attention D=64 1.23 s, attention D=128 1.22 s. Of that the Triton
+frontend (Python AST to TTIR) is 0.21-0.23 s, the TTIR-to-C++ lowering 7 ms
+(GEMM) and 14 ms (attention), and the three clang steps (C++ to LLVM IR, to
+assembly, assemble and link twice) 0.84-0.98 s. The binaries have the sizes of
+the reported runs (5,616, 10,048 and 8,128 bytes), so these are the same
+compilations. No source of the compiler changed.

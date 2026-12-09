@@ -66,8 +66,7 @@ int main(int argc, char** argv) {
       gemm(session, arg.S, arg.D, arg.S, arg.P_half+uint64_t(h)*arg.S*arg.S*2,
            arg.V+uint64_t(h)*arg.S*arg.D*2, arg.output+uint64_t(h)*arg.S*arg.D*4);
     session.download(output, argv[3], elements);
-    std::cout << "MEASUREMENT {\"device_cycles\":" << session.cycles
-              << ",\"retired_instructions\":" << session.instructions << "}\n";
+    session.measurement();
   } catch (const std::exception& error) {
     std::cerr << "ERROR: " << error.what() << '\n';
     return 1;

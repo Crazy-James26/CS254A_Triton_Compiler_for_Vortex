@@ -145,6 +145,8 @@ class Lowerer:
         self.direct_b_load_sites = 0
         self.paired_fp16_loads = paired_fp16_loads
         self.paired_fp16_sites = 0
+        self.memory_ops_left = 0
+        self.store_barriers = 0
 
     @staticmethod
     def symbol(name):
@@ -307,6 +309,8 @@ class Lowerer:
         if text.startswith('%'):
             name, text = text.split(' = ', 1)
         opcode = text.split(' ', 1)[0]
+        if opcode in {'tt.load', 'tt.store', 'tt.dot'}:
+            self.memory_ops_left -= 1
         operands = re.findall(r'%[A-Za-z0-9_]+(?:#\d+)?', text)
         args = [self.values[operand] for operand in operands]
         result = None
@@ -423,6 +427,12 @@ class Lowerer:
             predicate = args[2].at(coords) if len(args)>2 else 'true'
             self.emit(f'  if ({predicate}) *({pointer.at(coords)}) = {data.at(coords)};')
             self.emit('}')
+            # Element i belongs to thread i%nt, so a later load, dot or store with a
+            # different element mapping may touch an address owned here by another
+            # warp. Only the last global access of the kernel can skip the barrier.
+            if self.loop_depth or self.memory_ops_left:
+                self.emit('__syncthreads();')
+                self.store_barriers += 1
         elif opcode in {'arith.addi', 'arith.subi', 'arith.muli', 'arith.addf', 'arith.subf', 'arith.mulf', 'arith.divf', 'arith.andi', 'arith.ori', 'arith.xori', 'arith.divsi', 'arith.remsi'}:
             symbol = {'addi': '+', 'subi': '-', 'muli': '*', 'addf': '+', 'subf': '-', 'mulf': '*', 'divf': '/',
                       'andi': '&', 'ori': '|', 'xori': '^', 'divsi': '/', 'remsi': '%'}[opcode.split('.')[1]]
@@ -1018,6 +1028,9 @@ class Lowerer:
             opcode = operation.split(' ', 1)[0]
             for index, operand in enumerate(re.findall(r'%[A-Za-z0-9_]+(?:#\d+)?', operation)):
                 self.uses.setdefault(operand, []).append((opcode, index))
+        self.memory_ops_left = sum(
+            (line.split(' = ', 1)[1] if line.startswith('%') and ' = ' in line else line).split(' ', 1)[0]
+            in {'tt.load', 'tt.store', 'tt.dot'} for line in body_lines)
         if self.stream_outer_a:
             self.outer_a_region_safe = self.terminal_store_epilogue(body_lines)
         self.lower_block(body_lines)
@@ -1044,6 +1057,7 @@ class Lowerer:
                              paired_b_sites=self.paired_b_sites,
                              direct_b_load_sites=self.direct_b_load_sites,
                              paired_fp16_sites=self.paired_fp16_sites,
+                             store_barriers=self.store_barriers,
                              pipelined_loops=self.pipelined_loops,
                              dxa_descriptors=self.dxa_descriptors, dxa_decisions=self.dxa_decisions)
         helpers = '''#include <vx_spawn2.h>

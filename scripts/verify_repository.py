@@ -7,6 +7,7 @@ import hashlib
 import json
 from pathlib import Path
 import re
+import sys
 from urllib.parse import unquote, urlsplit
 
 
@@ -75,7 +76,11 @@ def main():
             if path.is_file() and (path.suffix in {'.py', '.cpp', '.h', '.json'} or path.name == 'Makefile'):
                 core.update(str(path.relative_to(ROOT)).encode())
                 core.update(path.read_bytes())
-    check(core.hexdigest() == manifest['final_source_sha256'], 'measured core source changed')
+    core_unchanged = core.hexdigest() == manifest['final_source_sha256']
+    # Later work (docs/reproduce_local.md) changes the core source. The archived
+    # numbers still belong to the frozen source, so the mismatch is reported, not
+    # hidden, and only tolerated on explicit request.
+    check(core_unchanged or '--allow-changed-core' in sys.argv, 'measured core source changed')
     for entry in read_json('doc/source_manifest.json'):
         path = ROOT / entry['path']
         check(path.stat().st_size == entry['size_bytes'] and sha(path) == entry['sha256'],
@@ -98,7 +103,8 @@ def main():
             checked_links += 1
 
     print(f'PASS: 75 cells (66 PASS / 9 TIMEOUT), 45 selected raw numerical/timing records; '
-          f'core source and original documents unchanged; five round gates; {checked_links} relative links.')
+          f'{"core source and original documents unchanged" if core_unchanged else "original documents unchanged; CORE SOURCE DIFFERS from the measured source (--allow-changed-core)"}'
+          f'; five round gates; {checked_links} relative links.')
     print('This is a repository consistency check; it does not execute a simulator.')
 
 

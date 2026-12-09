@@ -60,8 +60,30 @@ struct Session {
     vx_event_release(event);
   }
 
+  // Per-launch deltas of free-running counters: {name, MPM class, address}.
+  struct Probe { const char* name; uint32_t cls; uint32_t address; uint64_t total; };
+  std::vector<Probe> probes = {
+    {"tcu_retired_uops", 1, 0xB17, 0}, {"lsu_retired_traces", 1, 0xB15, 0},
+    {"dxa_transfers", 16, 0xB03, 0}, {"dxa_gmem_reads", 16, 0xB04, 0},
+    {"dxa_lmem_writes", 16, 0xB06, 0}, {"dxa_gmem_latency_cycles", 16, 0xB07, 0},
+    {"dxa_noslot_stall_cycles", 16, 0xB08, 0}, {"sched_idle_cycles", 1, 0xB03, 0},
+    {"active_warp_cycles", 1, 0xB04, 0}, {"stalled_warp_cycles", 1, 0xB05, 0},
+    {"issued_warp_cycles", 1, 0xB06, 0}, {"tcu_dispatch_stall_cycles", 1, 0xB10, 0},
+    {"tcu_tbuf_stall_cycles", 11, 0xB03, 0}};
+
+  void measurement() const {
+    std::cout << "MEASUREMENT {\"device_cycles\":" << cycles
+              << ",\"retired_instructions\":" << instructions;
+    for (const auto& probe : probes)
+      std::cout << ",\"" << probe.name << "\":" << probe.total;
+    std::cout << "}\n";
+  }
+
   void launch(const char* name, vx_launch_info_t info) {
     uint64_t before_cycles = 0, before_instructions = 0;
+    std::vector<uint64_t> before(probes.size());
+    for (size_t i = 0; i < probes.size(); ++i)
+      check(vx_device_mpm_query(device, probes[i].cls, probes[i].address, 0, &before[i]));
     check(vx_device_mpm_query(device, 0, VX_CSR_MCYCLE, 0, &before_cycles));
     check(vx_device_mpm_query(device, 0, VX_CSR_MINSTRET, 0, &before_instructions));
     vx_kernel_h kernel = nullptr;
@@ -78,6 +100,13 @@ struct Session {
     if (cycle_count < before_cycles || instruction_count < before_instructions)
       throw std::runtime_error("device counters decreased across a launch");
     // Pipeline reset preserves MPM counters; launches need before/after deltas.
+    for (size_t i = 0; i < probes.size(); ++i) {
+      uint64_t after = 0;
+      check(vx_device_mpm_query(device, probes[i].cls, probes[i].address, 0, &after));
+      // Core counters (class 1) run freely across launches; the TCU (11) and DXA
+      // (16) unit counters restart at every launch, so their value is the delta.
+      probes[i].total += probes[i].cls == 1 ? after - before[i] : after;
+    }
     cycles += cycle_count - before_cycles;
     instructions += instruction_count - before_instructions;
     std::cout << "STAGE " << name << " cycles=" << cycle_count - before_cycles

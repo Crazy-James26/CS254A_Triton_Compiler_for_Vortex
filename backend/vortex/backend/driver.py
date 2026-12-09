@@ -59,14 +59,19 @@ class VortexDriver(DriverBase):
 
     def load(self):
         if self.library is not None: return
-        if socket.gethostname().split('.')[0] not in {f'c0{i}' for i in range(6)}:
+        if (os.environ.get('TRITON_VORTEX_LOCAL') != '1'
+                and socket.gethostname().split('.')[0] not in {f'c0{i}' for i in range(6)}):
             raise RuntimeError('device execution requires c00–c05')
         build = Path(os.environ['TRITON_VORTEX_BUILD'])
-        functional = '-DSIMX_FUNCTIONAL' in (build/'sw/runtime/simx_rt_config.stamp').read_text()
-        requested = os.environ.get('TRITON_VORTEX_SIMULATION', 'timed')
-        if functional != (requested == 'functional'):
-            raise RuntimeError('requested simulation mode disagrees with the runtime build')
-        os.environ['VORTEX_DRIVER'] = 'simx'
+        # TRITON_VORTEX_DRIVER=rtlsim selects the Verilator runtime plugin for an RTL
+        # cross-check; the timed/functional distinction only exists for SimX.
+        backend = os.environ.get('TRITON_VORTEX_DRIVER', 'simx')
+        if backend == 'simx':
+            functional = '-DSIMX_FUNCTIONAL' in (build/'sw/runtime/simx_rt_config.stamp').read_text()
+            requested = os.environ.get('TRITON_VORTEX_SIMULATION', 'timed')
+            if functional != (requested == 'functional'):
+                raise RuntimeError('requested simulation mode disagrees with the runtime build')
+        os.environ['VORTEX_DRIVER'] = backend
         self.library = C.CDLL(str(build/'sw/runtime/libvortex.so'), mode=C.RTLD_GLOBAL)
         pointer = C.POINTER(Handle)
         signatures = {
@@ -180,7 +185,11 @@ class VortexDriver(DriverBase):
             before_instructions = self.counter(device, 0xB02)
             before_tcu = self.counter(device, 0xB17, 1)
             probes = dict(lsu_retired_traces=(0xB15, 1), dxa_transfers=(0xB03, 16),
-                          dxa_gmem_reads=(0xB04, 16), dxa_lmem_writes=(0xB06, 16))
+                          dxa_gmem_reads=(0xB04, 16), dxa_lmem_writes=(0xB06, 16),
+                          dxa_gmem_latency_cycles=(0xB07, 16), dxa_noslot_stall_cycles=(0xB08, 16),
+                          sched_idle_cycles=(0xB03, 1), active_warp_cycles=(0xB04, 1),
+                          stalled_warp_cycles=(0xB05, 1), issued_warp_cycles=(0xB06, 1),
+                          tcu_dispatch_stall_cycles=(0xB10, 1), tcu_tbuf_stall_cycles=(0xB03, 11))
             before_probes = {key: self.counter(device, *spec) for key, spec in probes.items()}
             event = Handle()
             self.check(library.vx_enqueue_launch(queue, C.byref(launch), 0, None, C.byref(event)))

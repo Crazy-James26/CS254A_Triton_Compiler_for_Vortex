@@ -12,13 +12,18 @@ def main():
     parser.add_argument('--build', type=Path, required=True)
     parser.add_argument('--logs', type=Path, required=True)
     parser.add_argument('--suffix', required=True)
+    parser.add_argument('--registry', type=Path)
     args = parser.parse_args()
     project = Path(__file__).resolve().parents[1]
     source = project/'baselines/vortex_native'
     args.logs.mkdir(parents=True, exist_ok=True)
     shutil.copytree(source, args.logs/'source', dirs_exist_ok=False)
     tags = dict(gemm='native_wgmma_dxa', attention='native_unfused',
-                attention_tcu='native_unfused_tcu')
+                attention_tcu='native_unfused_tcu',
+                # Matched controls: equal DXA tile depth, and the Triton math helpers.
+                gemm_deep='native_wgmma_dxa_k64',
+                attention_tcu_fastexp='native_unfused_tcu_fastexp',
+                attention_tcu_fastmath='native_unfused_tcu_fastmath')
     registry = {}
     for name, implementation in tags.items():
         executable = f'native_{name}_{args.suffix}'
@@ -30,7 +35,7 @@ def main():
         (args.logs/f'{name}.Makefile').write_text(makefile)
         start = time.monotonic()
         with (args.logs/f'{name}_build.log').open('w') as output:
-            subprocess.run(['make', '-C', str(directory)], check=True,
+            subprocess.run(['make', '-C', str(directory), f'PROJECT_HOME={project}'], check=True,
                            stdout=output, stderr=subprocess.STDOUT)
         build_ms = (time.monotonic()-start)*1000
         for filename in ['kernel.dump', 'kernel.vxbin', executable]:
@@ -41,7 +46,7 @@ def main():
             'counter_method': 'per_launch_delta_of_free_running_mpm',
             'sha256': {p: hashlib.sha256((directory/p).read_bytes()).hexdigest()
                        for p in [executable, 'kernel.vxbin']}}
-    destination = project/'experiments/configs/native_artifacts.json'
+    destination = args.registry or project/'experiments/configs/native_artifacts.json'
     temporary = destination.with_suffix('.tmp')
     temporary.write_text(json.dumps(registry, indent=2)+'\n')
     temporary.replace(destination)

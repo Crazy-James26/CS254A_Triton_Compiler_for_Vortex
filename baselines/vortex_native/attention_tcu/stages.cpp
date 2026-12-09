@@ -2,6 +2,23 @@
 #include <math.h>
 #include "abi.h"
 
+// Matched-math controls. The Triton attention kernels are compiled with the
+// project's polynomial exp and inline FP32-to-FP16 rounding; these switches give
+// the hand-written softmax the same two helpers so a comparison isolates the
+// generated code rather than the math library.
+#ifdef SOFTMAX_POLY_EXP
+#include "fp32_math.h"
+#define SOFTMAX_EXP vortex_exp_nonpositive
+#else
+#define SOFTMAX_EXP expf
+#endif
+#ifdef SOFTMAX_INLINE_HALF
+#include "fp16_round.h"
+#define SOFTMAX_HALF vortex_half_rne
+#else
+#define SOFTMAX_HALF _Float16
+#endif
+
 __kernel void transpose_k(attention_tcu_args* __UNIFORM__ arg) {
   uint32_t id = blockIdx.x * blockDim.x + threadIdx.x;
   uint32_t S = arg->S, D = arg->D;
@@ -25,10 +42,10 @@ __kernel void softmax_tcu(attention_tcu_args* __UNIFORM__ arg) {
   // Keep FP32 exponentials until normalization, then round P for the tensor unit.
   auto temporary = reinterpret_cast<float*>(arg->probabilities) + id * S;
   for (uint32_t j = 0; j <= row; ++j) {
-    float value = expf(scores[j] * scale - maximum);
+    float value = SOFTMAX_EXP(scores[j] * scale - maximum);
     temporary[j] = value;
     denominator += value;
   }
-  for (uint32_t j = 0; j <= row; ++j) p[j] = _Float16(temporary[j] / denominator);
+  for (uint32_t j = 0; j <= row; ++j) p[j] = SOFTMAX_HALF(temporary[j] / denominator);
   for (uint32_t j = row + 1; j < S; ++j) p[j] = _Float16(0);
 }

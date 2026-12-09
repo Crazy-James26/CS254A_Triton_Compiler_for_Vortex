@@ -165,7 +165,10 @@ def main():
     c.tofile(args.work/'output.bin')
     path.write_text(json.dumps(metrics, indent=2)+'\n')
     measurement = {key: metrics[key] for key in ['device_cycles', 'retired_instructions', 'tcu_retired_uops',
-                                               'lsu_retired_traces', 'dxa_transfers', 'dxa_gmem_reads', 'dxa_lmem_writes']}
+                                               'lsu_retired_traces', 'dxa_transfers', 'dxa_gmem_reads', 'dxa_lmem_writes',
+                                               'dxa_gmem_latency_cycles', 'dxa_noslot_stall_cycles', 'sched_idle_cycles',
+                                               'active_warp_cycles', 'stalled_warp_cycles', 'issued_warp_cycles',
+                                               'tcu_dispatch_stall_cycles', 'tcu_tbuf_stall_cycles']}
     measurement['simulator_wall_time_ms'] = metrics['driver_wall_time_ms']
     print('MEASUREMENT '+json.dumps(measurement), flush=True)
 

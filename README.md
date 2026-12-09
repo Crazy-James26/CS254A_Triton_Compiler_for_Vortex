@@ -8,7 +8,9 @@ evaluation covers GEMM and fused causal attention using WGMMA, DXA staging and
 two-stage prefetch. Lowering follows the input operations and loops rather than
 selecting handwritten kernels by function name.
 
-Read the **[complete experiment report (中文)](reports/experiment_report_zh.md)**
+Start with the **[course report](reports/course_report.md)**: what was
+reproduced, adapted and new, and the verified comparison against hand-written
+kernels. Read the **[complete experiment report (中文)](reports/experiment_report_zh.md)**
 for project goals, hardware/software settings, P0–P6 implementation, every
 optimization round R1–R10, unsuccessful attempts, final comparisons and the
 repository-relative locations of the evidence.
@@ -26,10 +28,26 @@ has no measured cycles and is not counted as a correctness pass.
 | Attention S1024 D64 | 532,480,304 | 416,964,137 | 517,407,598 | TIMEOUT (1 h) |
 | Attention S1024 D128 | 763,656,182 | 692,296,489 | 726,237,901 | TIMEOUT (1 h) |
 
-T2 is fastest among T1/T2/T3 at all 15 shapes. GEMM1024 T2 is 1.58× faster
-than Native; GEMM64 T2 still takes about 3.2% more cycles than Native. T3 has
-real prefetch but remains slower than T2. Its final GEMM1024 result also takes
-about 3.3% more cycles than its historical R5 selection.
+T2 is fastest among T1/T2/T3 at all 15 shapes. T3 has real prefetch but
+remains slower than T2. Its final GEMM1024 result also takes about 3.3% more
+cycles than its historical R5 selection.
+
+**Comparison with hand-written kernels (corrected 2026-12-06).** The Native
+columns above are not like-for-like baselines. Native GEMM stages 8 columns of
+K per DXA transfer and T2 stages 64, so the 1.58× at GEMM1024 is mostly tile
+depth. Native attention calls libm `expf` and the compiled kernels use a
+polynomial. With those matched
+([tables](reports/local_verification/README.md)):
+
+- GEMM at equal tile depth 64: T2 runs at 95% (N=64) to 122% (N=2048) of the
+  hand-written multicast kernel's speed; at depth 8 it runs at 61–77%
+  (N=64–1024). Measured causes (`scripts/gemm_causes/`, course report section
+  5.1.1): DXA multicast costs the hand-written kernel 10–28% in this
+  configuration and its depth-64 version passes A through memory (3–8%);
+  without those two costs T2 is at 74% (N=64) to 100% (N=1024) of it. At depth
+  8, T2 reloads its accumulator from local memory for every K tile (32–39%).
+- Attention against the hand-written pipeline with the same exp and FP16
+  rounding: T2 runs at 65% (S=64, D=64) to 113% (S=1024, D=128) of its speed.
 
 All timings are **timed SimX cycles**, with complete CPU output comparison.
 They are not RTL, FPGA-board or host wall-time measurements. Native GEMM uses
@@ -54,7 +72,9 @@ The prototype supports tested masked memory operations, pointwise expressions,
 loops, reductions and FP16-input/FP32-accumulator dots. Unsupported forms fail
 explicitly. Full TritonGPU lowering, standard `kernel[grid]` integration,
 arbitrary Vortex configurations and multi-core performance are not established.
-RTL construction did not reach kernel execution. See [scope and baseline
+RTL construction did not reach kernel execution on the cluster; a later local
+Verilator build runs four generated binaries, all matching the CPU reference
+([RTL table](reports/local_verification/README.md)). See [scope and baseline
 provenance](reports/compiler_scope.md).
 
 ## Repository
@@ -89,6 +109,22 @@ python3 scripts/verify_repository.py
 This checks the frozen raw-data hash, original documents, 75 result statuses,
 45 selected numerical passes, round gates and the new report's relative links.
 It does not rerun simulations or replace the full recorded device audit.
+
+## Local verification (2026-12-06)
+
+Everything also builds and runs on one Linux workstation; see
+[docs/reproduce_local.md](docs/reproduce_local.md). Rerun cells of the final
+table return the archived cycle counts exactly. That pass also fixed a missing
+barrier after global stores (the final benchmark kernels were unaffected),
+tightened the numerical tolerance to 0.001, added equal-configuration
+baselines, a same-flag T1/T2/T3 ablation, measured tile selection, TCU/DXA
+utilization from counters and the RTL cross-check. Results are generated into
+[reports/local_verification/](reports/local_verification/README.md) from
+`experiments/local/results.jsonl`.
+
+On that source `python3 scripts/verify_repository.py` reports "measured core
+source changed", which is correct: the frozen archive belongs to the earlier
+source. `--allow-changed-core` runs the other checks.
 
 ## Reproduce device experiments
 
