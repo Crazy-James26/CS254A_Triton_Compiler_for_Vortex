@@ -1,0 +1,106 @@
+#include <vx_spawn2.h>
+#include <stdint.h>
+#include <stddef.h>
+#include <math.h>
+#include <vx_tensor.h>
+static inline float float_bits(uint32_t x) { union { uint32_t u; float f; } v; v.u=x; return v.f; }
+static inline uint16_t half_word(_Float16 x) { union { uint16_t u; _Float16 f; } v; v.f=x; return v.u; }
+struct KernelArgs {
+  uint64_t a0;
+  uint64_t a1;
+  uint64_t a2;
+  int32_t a3;
+  int32_t a4;
+  int32_t a5;
+};
+static_assert(sizeof(KernelArgs)==40, "kernel argument ABI size");
+static_assert(offsetof(KernelArgs,a0)==0, "argument offset");
+static_assert(offsetof(KernelArgs,a1)==8, "argument offset");
+static_assert(offsetof(KernelArgs,a2)==16, "argument offset");
+static_assert(offsetof(KernelArgs,a3)==24, "argument offset");
+static_assert(offsetof(KernelArgs,a4)==28, "argument offset");
+static_assert(offsetof(KernelArgs,a5)==32, "argument offset");
+__kernel void gemm(KernelArgs* __UNIFORM__ arg) {
+  [[maybe_unused]] const auto __UNIFORM__ launch_a0 = reinterpret_cast<_Float16*>(uintptr_t(arg->a0));
+  [[maybe_unused]] const auto __UNIFORM__ launch_a1 = reinterpret_cast<_Float16*>(uintptr_t(arg->a1));
+  [[maybe_unused]] const auto __UNIFORM__ launch_a2 = reinterpret_cast<float*>(uintptr_t(arg->a2));
+  [[maybe_unused]] const auto __UNIFORM__ launch_a3 = arg->a3;
+  [[maybe_unused]] const auto __UNIFORM__ launch_a4 = arg->a4;
+  [[maybe_unused]] const auto __UNIFORM__ launch_a5 = arg->a5;
+  [[maybe_unused]] const uint32_t __UNIFORM__ launch_blockIdx_x = blockIdx.x;
+  [[maybe_unused]] const uint32_t __UNIFORM__ launch_blockIdx_y = blockIdx.y;
+  const uint32_t tid = threadIdx.x; constexpr uint32_t nt = 16;
+  __builtin_assume(tid < nt);
+  [[maybe_unused]] auto smem = reinterpret_cast<uint8_t*>(__local_mem());
+  auto v_12_carry0 = reinterpret_cast<float*>(smem+0);
+  for (uint32_t i=tid; i<128; i+=nt) {
+    v_12_carry0[((((i)/8%16))*8+(((i)/1%8))*1)] = 0.000000e+00f;
+  }
+  __syncthreads();
+  for (int32_t v_12_index=static_cast<int32_t>(0); v_12_index<static_cast<int32_t>((static_cast<int32_t>((uint32_t(static_cast<int32_t>(launch_a5)) + uint32_t(static_cast<int32_t>(15)))) / static_cast<int32_t>(16))); v_12_index+=1) {
+  auto v_64 = reinterpret_cast<_Float16*>(smem+512);
+  #pragma clang loop unroll_count(4)
+  for (uint32_t i=tid; i<128; i+=nt) {
+    v_64[((((i)/8%16))*8+(((i)/1%8))*1)] = (static_cast<uint8_t>((static_cast<uint8_t>(static_cast<uint8_t>((static_cast<int32_t>(static_cast<int32_t>((uint32_t(static_cast<int32_t>(static_cast<int32_t>((uint32_t(v_12_index) * uint32_t(static_cast<int32_t>(16)))))) + uint32_t(static_cast<int32_t>((((i)/8%16)+0)))))) < static_cast<int32_t>(static_cast<int32_t>(launch_a5))))) & static_cast<uint8_t>(static_cast<uint8_t>((static_cast<int32_t>(static_cast<int32_t>((uint32_t(static_cast<int32_t>(static_cast<int32_t>((uint32_t(static_cast<int32_t>(launch_blockIdx_y)) * uint32_t(static_cast<int32_t>(8)))))) + uint32_t(static_cast<int32_t>((((i)/1%8)+0)))))) < static_cast<int32_t>(static_cast<int32_t>(launch_a4))))))) ? *(((launch_a1+static_cast<int32_t>((uint32_t(static_cast<int32_t>(static_cast<int32_t>((uint32_t(static_cast<int32_t>(static_cast<int32_t>((uint32_t(v_12_index) * uint32_t(static_cast<int32_t>(16)))))) + uint32_t(static_cast<int32_t>((((i)/8%16)+0))))))) * uint32_t(static_cast<int32_t>(static_cast<int32_t>(launch_a4))))))+static_cast<int32_t>(static_cast<int32_t>(static_cast<int32_t>((uint32_t(static_cast<int32_t>(static_cast<int32_t>((uint32_t(static_cast<int32_t>(launch_blockIdx_y)) * uint32_t(static_cast<int32_t>(8)))))) + uint32_t(static_cast<int32_t>((((i)/1%8)+0))))))))) : 0.000000e+00);
+  }
+  __syncthreads();
+  auto v_65 = reinterpret_cast<float*>(smem+0);
+  auto v_65_bstage = reinterpret_cast<_Float16*>(smem+768);
+  {
+  using Tcu = vortex::tensor::wgmma_context<4, vortex::tensor::fp16, vortex::tensor::fp32, false, 8>;
+  const bool full_a = (int64_t(launch_a3)>=0 && int64_t(launch_a5)>=0 && (16ull*uint64_t(launch_blockIdx_x))+16ull<=2147483647ull && (16ull*uint64_t(v_12_index))+16ull<=2147483647ull && (16ull*uint64_t(launch_blockIdx_x))+16ull<=uint64_t(launch_a3) && (16ull*uint64_t(v_12_index))+16ull<=uint64_t(launch_a5) && (uint64_t(launch_a5)&1ull)==0 && (uintptr_t(((launch_a0+static_cast<int32_t>((uint32_t(static_cast<int32_t>(static_cast<int32_t>((uint32_t(static_cast<int32_t>(static_cast<int32_t>((uint32_t(static_cast<int32_t>(launch_blockIdx_x)) * uint32_t(static_cast<int32_t>(16)))))) + uint32_t(static_cast<int32_t>((0+0))))))) * uint32_t(static_cast<int32_t>(static_cast<int32_t>(launch_a5))))))+static_cast<int32_t>(static_cast<int32_t>(static_cast<int32_t>((uint32_t(static_cast<int32_t>(static_cast<int32_t>((uint32_t(v_12_index) * uint32_t(static_cast<int32_t>(16)))))) + uint32_t(static_cast<int32_t>((0+0)))))))))&3u)==0);
+  const uint32_t warp=tid/4;
+  const uint32_t lane=vx_thread_id();
+  auto bp = reinterpret_cast<uint16_t*>(&v_65_bstage[((0)*8+(0)*1)]);
+  for (uint32_t mi=0; mi<16; mi+=16) {
+  for (uint32_t ni=0; ni<8; ni+=8) {
+  Tcu::fragment_acc accumulator;
+  #pragma unroll
+  for (uint32_t r=0; r<8; ++r) {
+    accumulator.data[r] = v_12_carry0[(((mi+warp*4+lane/2+(r%2)*2))*8+((ni+lane%2+(r/2)*2))*1)];
+  }
+  if (full_a) {
+  for (uint32_t ki=0; ki<16; ki+=8) {
+  for (uint32_t j=tid; j<64; j+=nt) {
+    bp[Tcu::b_blockmajor_idx(j/8,j%8)] = *reinterpret_cast<const uint16_t*>(&v_64[(((ki+j/8))*8+((ni+j%8))*1)]);
+  }
+  __syncthreads();
+  Tcu::fragment_a fragment;
+  static_assert(Tcu::i_ratio==2, "direct A requires FP16 packing");
+  #pragma unroll
+  for (uint32_t r=0; r<Tcu::fragment_a::NR; ++r) {
+    fragment.data[r] = *reinterpret_cast<const float*>(((launch_a0+static_cast<int32_t>((uint32_t(static_cast<int32_t>(static_cast<int32_t>((uint32_t(static_cast<int32_t>(static_cast<int32_t>((uint32_t(static_cast<int32_t>(launch_blockIdx_x)) * uint32_t(static_cast<int32_t>(16)))))) + uint32_t(static_cast<int32_t>(((mi+warp*4+(r/Tcu::a_reg_k_steps)*Tcu::tcM+lane/Tcu::tcK)+0))))))) * uint32_t(static_cast<int32_t>(static_cast<int32_t>(launch_a5))))))+static_cast<int32_t>(static_cast<int32_t>(static_cast<int32_t>((uint32_t(static_cast<int32_t>(static_cast<int32_t>((uint32_t(v_12_index) * uint32_t(static_cast<int32_t>(16)))))) + uint32_t(static_cast<int32_t>(((ki+(r%Tcu::a_reg_k_steps)*Tcu::tcK*Tcu::i_ratio+(lane%Tcu::tcK)*Tcu::i_ratio)+0)))))))));
+  }
+  auto descriptor = vortex::tensor::vx_make_smem_desc(bp,0);
+  Tcu::wgmma_sync(accumulator,fragment,descriptor,accumulator);
+  __syncthreads();
+  }
+  } else {
+  for (uint32_t ki=0; ki<16; ki+=8) {
+  for (uint32_t j=tid; j<64; j+=nt) {
+    bp[Tcu::b_blockmajor_idx(j/8,j%8)] = *reinterpret_cast<const uint16_t*>(&v_64[(((ki+j/8))*8+((ni+j%8))*1)]);
+  }
+  __syncthreads();
+  Tcu::fragment_a fragment;
+  static_assert(Tcu::i_ratio==2, "direct A requires FP16 packing");
+  #pragma unroll
+  for (uint32_t r=0; r<Tcu::fragment_a::NR; ++r) {
+    if ((static_cast<uint8_t>((static_cast<uint8_t>(static_cast<uint8_t>((static_cast<int32_t>(static_cast<int32_t>((uint32_t(static_cast<int32_t>(static_cast<int32_t>((uint32_t(static_cast<int32_t>(launch_blockIdx_x)) * uint32_t(static_cast<int32_t>(16)))))) + uint32_t(static_cast<int32_t>(((mi+warp*4+(r/Tcu::a_reg_k_steps)*Tcu::tcM+lane/Tcu::tcK)+0)))))) < static_cast<int32_t>(static_cast<int32_t>(launch_a3))))) & static_cast<uint8_t>(static_cast<uint8_t>((static_cast<int32_t>(static_cast<int32_t>((uint32_t(static_cast<int32_t>(static_cast<int32_t>((uint32_t(v_12_index) * uint32_t(static_cast<int32_t>(16)))))) + uint32_t(static_cast<int32_t>(((ki+(r%Tcu::a_reg_k_steps)*Tcu::tcK*Tcu::i_ratio+(lane%Tcu::tcK)*Tcu::i_ratio)+0)))))) < static_cast<int32_t>(static_cast<int32_t>(launch_a5)))))))) && (static_cast<uint8_t>((static_cast<uint8_t>(static_cast<uint8_t>((static_cast<int32_t>(static_cast<int32_t>((uint32_t(static_cast<int32_t>(static_cast<int32_t>((uint32_t(static_cast<int32_t>(launch_blockIdx_x)) * uint32_t(static_cast<int32_t>(16)))))) + uint32_t(static_cast<int32_t>(((mi+warp*4+(r/Tcu::a_reg_k_steps)*Tcu::tcM+lane/Tcu::tcK)+0)))))) < static_cast<int32_t>(static_cast<int32_t>(launch_a3))))) & static_cast<uint8_t>(static_cast<uint8_t>((static_cast<int32_t>(static_cast<int32_t>((uint32_t(static_cast<int32_t>(static_cast<int32_t>((uint32_t(v_12_index) * uint32_t(static_cast<int32_t>(16)))))) + uint32_t(static_cast<int32_t>((((ki+(r%Tcu::a_reg_k_steps)*Tcu::tcK*Tcu::i_ratio+(lane%Tcu::tcK)*Tcu::i_ratio)+1)+0)))))) < static_cast<int32_t>(static_cast<int32_t>(launch_a5)))))))) && ((uintptr_t(((launch_a0+static_cast<int32_t>((uint32_t(static_cast<int32_t>(static_cast<int32_t>((uint32_t(static_cast<int32_t>(static_cast<int32_t>((uint32_t(static_cast<int32_t>(launch_blockIdx_x)) * uint32_t(static_cast<int32_t>(16)))))) + uint32_t(static_cast<int32_t>(((mi+warp*4+(r/Tcu::a_reg_k_steps)*Tcu::tcM+lane/Tcu::tcK)+0))))))) * uint32_t(static_cast<int32_t>(static_cast<int32_t>(launch_a5))))))+static_cast<int32_t>(static_cast<int32_t>(static_cast<int32_t>((uint32_t(static_cast<int32_t>(static_cast<int32_t>((uint32_t(v_12_index) * uint32_t(static_cast<int32_t>(16)))))) + uint32_t(static_cast<int32_t>(((ki+(r%Tcu::a_reg_k_steps)*Tcu::tcK*Tcu::i_ratio+(lane%Tcu::tcK)*Tcu::i_ratio)+0)))))))))&3u)==0))
+      fragment.data[r] = *reinterpret_cast<const float*>(((launch_a0+static_cast<int32_t>((uint32_t(static_cast<int32_t>(static_cast<int32_t>((uint32_t(static_cast<int32_t>(static_cast<int32_t>((uint32_t(static_cast<int32_t>(launch_blockIdx_x)) * uint32_t(static_cast<int32_t>(16)))))) + uint32_t(static_cast<int32_t>(((mi+warp*4+(r/Tcu::a_reg_k_steps)*Tcu::tcM+lane/Tcu::tcK)+0))))))) * uint32_t(static_cast<int32_t>(static_cast<int32_t>(launch_a5))))))+static_cast<int32_t>(static_cast<int32_t>(static_cast<int32_t>((uint32_t(static_cast<int32_t>(static_cast<int32_t>((uint32_t(v_12_index) * uint32_t(static_cast<int32_t>(16)))))) + uint32_t(static_cast<int32_t>(((ki+(r%Tcu::a_reg_k_steps)*Tcu::tcK*Tcu::i_ratio+(lane%Tcu::tcK)*Tcu::i_ratio)+0)))))))));
+    else fragment.data[r] = float_bits(uint32_t(half_word((static_cast<uint8_t>((static_cast<uint8_t>(static_cast<uint8_t>((static_cast<int32_t>(static_cast<int32_t>((uint32_t(static_cast<int32_t>(static_cast<int32_t>((uint32_t(static_cast<int32_t>(launch_blockIdx_x)) * uint32_t(static_cast<int32_t>(16)))))) + uint32_t(static_cast<int32_t>(((mi+warp*4+(r/Tcu::a_reg_k_steps)*Tcu::tcM+lane/Tcu::tcK)+0)))))) < static_cast<int32_t>(static_cast<int32_t>(launch_a3))))) & static_cast<uint8_t>(static_cast<uint8_t>((static_cast<int32_t>(static_cast<int32_t>((uint32_t(static_cast<int32_t>(static_cast<int32_t>((uint32_t(v_12_index) * uint32_t(static_cast<int32_t>(16)))))) + uint32_t(static_cast<int32_t>(((ki+(r%Tcu::a_reg_k_steps)*Tcu::tcK*Tcu::i_ratio+(lane%Tcu::tcK)*Tcu::i_ratio)+0)))))) < static_cast<int32_t>(static_cast<int32_t>(launch_a5))))))) ? *(((launch_a0+static_cast<int32_t>((uint32_t(static_cast<int32_t>(static_cast<int32_t>((uint32_t(static_cast<int32_t>(static_cast<int32_t>((uint32_t(static_cast<int32_t>(launch_blockIdx_x)) * uint32_t(static_cast<int32_t>(16)))))) + uint32_t(static_cast<int32_t>(((mi+warp*4+(r/Tcu::a_reg_k_steps)*Tcu::tcM+lane/Tcu::tcK)+0))))))) * uint32_t(static_cast<int32_t>(static_cast<int32_t>(launch_a5))))))+static_cast<int32_t>(static_cast<int32_t>(static_cast<int32_t>((uint32_t(static_cast<int32_t>(static_cast<int32_t>((uint32_t(v_12_index) * uint32_t(static_cast<int32_t>(16)))))) + uint32_t(static_cast<int32_t>(((ki+(r%Tcu::a_reg_k_steps)*Tcu::tcK*Tcu::i_ratio+(lane%Tcu::tcK)*Tcu::i_ratio)+0))))))))) : 0.000000e+00))) | (uint32_t(half_word((static_cast<uint8_t>((static_cast<uint8_t>(static_cast<uint8_t>((static_cast<int32_t>(static_cast<int32_t>((uint32_t(static_cast<int32_t>(static_cast<int32_t>((uint32_t(static_cast<int32_t>(launch_blockIdx_x)) * uint32_t(static_cast<int32_t>(16)))))) + uint32_t(static_cast<int32_t>(((mi+warp*4+(r/Tcu::a_reg_k_steps)*Tcu::tcM+lane/Tcu::tcK)+0)))))) < static_cast<int32_t>(static_cast<int32_t>(launch_a3))))) & static_cast<uint8_t>(static_cast<uint8_t>((static_cast<int32_t>(static_cast<int32_t>((uint32_t(static_cast<int32_t>(static_cast<int32_t>((uint32_t(v_12_index) * uint32_t(static_cast<int32_t>(16)))))) + uint32_t(static_cast<int32_t>((((ki+(r%Tcu::a_reg_k_steps)*Tcu::tcK*Tcu::i_ratio+(lane%Tcu::tcK)*Tcu::i_ratio)+1)+0)))))) < static_cast<int32_t>(static_cast<int32_t>(launch_a5))))))) ? *(((launch_a0+static_cast<int32_t>((uint32_t(static_cast<int32_t>(static_cast<int32_t>((uint32_t(static_cast<int32_t>(static_cast<int32_t>((uint32_t(static_cast<int32_t>(launch_blockIdx_x)) * uint32_t(static_cast<int32_t>(16)))))) + uint32_t(static_cast<int32_t>(((mi+warp*4+(r/Tcu::a_reg_k_steps)*Tcu::tcM+lane/Tcu::tcK)+0))))))) * uint32_t(static_cast<int32_t>(static_cast<int32_t>(launch_a5))))))+static_cast<int32_t>(static_cast<int32_t>(static_cast<int32_t>((uint32_t(static_cast<int32_t>(static_cast<int32_t>((uint32_t(v_12_index) * uint32_t(static_cast<int32_t>(16)))))) + uint32_t(static_cast<int32_t>((((ki+(r%Tcu::a_reg_k_steps)*Tcu::tcK*Tcu::i_ratio+(lane%Tcu::tcK)*Tcu::i_ratio)+1)+0))))))))) : 0.000000e+00)))<<16));
+  }
+  auto descriptor = vortex::tensor::vx_make_smem_desc(bp,0);
+  Tcu::wgmma_sync(accumulator,fragment,descriptor,accumulator);
+  __syncthreads();
+  }
+  }
+  Tcu::store_matrix_sync(&v_65[(((mi+warp*4))*8+(ni)*1)],accumulator,8);
+  }}
+  }
+  __syncthreads();
+  }
+  for (uint32_t i=tid; i<128; i+=nt) {
+    if (static_cast<uint8_t>((static_cast<uint8_t>(static_cast<uint8_t>((static_cast<int32_t>(static_cast<int32_t>((uint32_t(static_cast<int32_t>(static_cast<int32_t>((uint32_t(static_cast<int32_t>(launch_blockIdx_x)) * uint32_t(static_cast<int32_t>(16)))))) + uint32_t(static_cast<int32_t>((((i)/8%16)+0)))))) < static_cast<int32_t>(static_cast<int32_t>(launch_a3))))) & static_cast<uint8_t>(static_cast<uint8_t>((static_cast<int32_t>(static_cast<int32_t>((uint32_t(static_cast<int32_t>(static_cast<int32_t>((uint32_t(static_cast<int32_t>(launch_blockIdx_y)) * uint32_t(static_cast<int32_t>(8)))))) + uint32_t(static_cast<int32_t>((((i)/1%8)+0)))))) < static_cast<int32_t>(static_cast<int32_t>(launch_a4)))))))) *(((launch_a2+static_cast<int32_t>((uint32_t(static_cast<int32_t>(static_cast<int32_t>((uint32_t(static_cast<int32_t>(static_cast<int32_t>((uint32_t(static_cast<int32_t>(launch_blockIdx_x)) * uint32_t(static_cast<int32_t>(16)))))) + uint32_t(static_cast<int32_t>((((i)/8%16)+0))))))) * uint32_t(static_cast<int32_t>(static_cast<int32_t>(launch_a4))))))+static_cast<int32_t>(static_cast<int32_t>(static_cast<int32_t>((uint32_t(static_cast<int32_t>(static_cast<int32_t>((uint32_t(static_cast<int32_t>(launch_blockIdx_y)) * uint32_t(static_cast<int32_t>(8)))))) + uint32_t(static_cast<int32_t>((((i)/1%8)+0))))))))) = v_12_carry0[((((i)/8%16))*8+(((i)/1%8))*1)];
+  }
+  return;
+}

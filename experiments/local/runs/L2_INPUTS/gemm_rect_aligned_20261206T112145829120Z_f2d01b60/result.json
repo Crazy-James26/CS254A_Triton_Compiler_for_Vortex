@@ -1,0 +1,105 @@
+{
+  "run_id": "gemm_rect_aligned_20261206T112145829120Z_f2d01b60",
+  "phase": "L2_INPUTS",
+  "case_id": "gemm_rect_aligned",
+  "workload": "gemm",
+  "shape": {
+    "M": 64,
+    "N": 96,
+    "K": 32
+  },
+  "dtype": "fp16_accfp32",
+  "implementation": "native_wgmma_dxa_k64",
+  "layout": "row_major",
+  "algorithm": "gemm",
+  "attention_config": null,
+  "intermediate_precision": {},
+  "requested_timeout_seconds": 3600.0,
+  "tuning": {
+    "gemm_bk": 16,
+    "reuse_local_buffers": false,
+    "pack_dot_b": false,
+    "direct_b_views": false,
+    "relax_readonly_sync": false,
+    "attention_layout": "legacy",
+    "attention_bn": 8,
+    "attention_bo": 0,
+    "wgmma_nrc": 8,
+    "promote_launch_args": false,
+    "direct_dot_a": false,
+    "reuse_pointwise_state": false,
+    "repack_kmajor_b": false,
+    "inline_fp16_casts": false,
+    "specialize_exp_range": false,
+    "stream_outer_a": false,
+    "pipeline_first_load_only": false,
+    "paired_b_loads": false,
+    "direct_b_loads": false,
+    "paired_fp16_loads": false
+  },
+  "seed": 0,
+  "pattern": "constant",
+  "repeat": 0,
+  "warmup": false,
+  "simulator": "simx_timed",
+  "vortex_commit": "942e381aadd9660128470dc5c0d18ad27d7e0a4b",
+  "triton_commit": "d654e0f2d91f07496454e0fcbec2a9b97df37d47",
+  "backend_commit": "69ecfb89d76e78c57b96a9ccc0f981fdf8175a94",
+  "source_sha256": "aae7d39c6d360ccb56e29d5b06a0040f4edb68fb1ac57d9d91da7089002aec0e",
+  "hw_config_hash": "ba3b1f94afaf5aec1133102ae9dd5b6ebd657a6a6e775d082e8956d0d352b851",
+  "node": "jonasserver",
+  "job_id": null,
+  "resume_key": "[\"L2_INPUTS\", \"timed\", \"full_fast\", {\"gemm_bk\": 16, \"reuse_local_buffers\": false, \"pack_dot_b\": false, \"direct_b_views\": false, \"relax_readonly_sync\": false, \"attention_layout\": \"legacy\", \"attention_bn\": 8, \"attention_bo\": 0, \"wgmma_nrc\": 8, \"promote_launch_args\": false, \"direct_dot_a\": false, \"reuse_pointwise_state\": false, \"repack_kmajor_b\": false, \"inline_fp16_casts\": false, \"specialize_exp_range\": false, \"stream_outer_a\": false, \"pipeline_first_load_only\": false, \"paired_b_loads\": false, \"direct_b_loads\": false, \"paired_fp16_loads\": false}, \"gemm_rect_aligned\", \"native_wgmma_dxa_k64\", \"constant\", 0, 0, \"ba3b1f94afaf5aec1133102ae9dd5b6ebd657a6a6e775d082e8956d0d352b851\", \"aae7d39c6d360ccb56e29d5b06a0040f4edb68fb1ac57d9d91da7089002aec0e\"]",
+  "host_resources": {
+    "requested_cpus": null,
+    "requested_memory_mb": null,
+    "affinity": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11
+    ],
+    "array_job_id": null,
+    "array_task_id": null,
+    "simx_flags_sha256": "02e4ef3d7b99c73c36d127cc1f46b22fee81809a3a8963b002f7d31d09cdc676"
+  },
+  "status": "UNSUPPORTED",
+  "correctness": {
+    "max_abs_error": null,
+    "max_rel_error": null,
+    "nrmse": null
+  },
+  "performance": {
+    "device_cycles": null,
+    "retired_instructions": null,
+    "tcu_utilization": null,
+    "dxa_utilization": null,
+    "compile_time_ms": null,
+    "simulator_wall_time_ms": null
+  },
+  "artifacts": {
+    "log": "/home/jonas/courses/cs254a/project/experiments/local/runs/L2_INPUTS/gemm_rect_aligned_20261206T112145829120Z_f2d01b60/run.log",
+    "binary": "/home/jonas/courses/cs254a/project/build/local/build/tests/regression/project_gemm_deep_local3/kernel.vxbin"
+  },
+  "native_build": {
+    "directory": "/home/jonas/courses/cs254a/project/build/local/build/tests/regression/project_gemm_deep_local3",
+    "executable": "native_gemm_deep_local3",
+    "native_build_time_ms": 2617.5172687508166,
+    "source_snapshot": "experiments/local/native_build_v3/source",
+    "build_log": "experiments/local/native_build_v3/gemm_deep_build.log",
+    "counter_method": "per_launch_delta_of_free_running_mpm",
+    "sha256": {
+      "native_gemm_deep_local3": "fadc8bbc88349a68a4020b4224596da54492ebcbac1e8e0470117d921b41c685",
+      "kernel.vxbin": "2664aa1dffd2f5d8598e486c7f60f9c8b7c6db5204a1bfb91f6cf41180b681e8"
+    }
+  },
+  "reason": "deep-tile multicast requires M%64=N%8=K%64=0"
+}

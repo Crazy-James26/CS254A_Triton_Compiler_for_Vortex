@@ -1,0 +1,28 @@
+open device connection
+input type: fp16, output type: fp32
+WGMMA tile: M=4, N=8, K=8
+CTA tile: M=16 (warps=4)
+grid: 32x16
+block: 16x1
+matrix A: 256x256
+matrix B: 256x256
+smem: 384 bytes
+allocate device memory
+A_addr=0x10000
+B_addr=0x30000
+C_addr=0x50000
+upload source data
+load kernel module
+start device
+download result
+wait for completion
+[VXDRV] Warning: CP has not retired a command in 10s.
+[VXDRV]   Q_SEQNUM=48 target=49 CP_CTRL=0x00000001 CP_STATUS=0x00000001 Q_ERROR=0x00000000
+[VXDRV]   RING_BASE=0x0000575c4d95d9c0 HEAD_ADDR=0x0000575c4d944300 CMPL_ADDR=0x0000575c4d96da40
+[VXDRV]   RING_SIZE_LOG2=16 Q_CONTROL=0x00000001 Q_TAIL=0x0000000000000c40
+[VXDRV]   The ring was accepted but nothing is executing. Set VORTEX_CP_POLL_TIMEOUT_S=<sec> to abort instead of spinning.
+Elapsed time: 18678 ms
+verify result
+reference drift: max=7 ULP, bound=51 ULP (K=256)
+PERF: instrs=1843776, cycles=3870256, IPC=0.476
+PASSED!

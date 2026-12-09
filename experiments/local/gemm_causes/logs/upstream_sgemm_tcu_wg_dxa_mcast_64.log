@@ -1,0 +1,24 @@
+open device connection
+input type: fp16, output type: fp32
+WGMMA tile: M=4, N=8, K=8
+CTA tile: M=16 (warps=4)
+grid: 8x4
+block: 16x1
+matrix A: 64x64
+matrix B: 64x64
+smem: 384 bytes
+mc_group_size=4 (intra-core multicast)
+allocate device memory
+A_addr=0x10000
+B_addr=0x12000
+C_addr=0x14000
+upload source data
+load kernel module
+start device
+download result
+wait for completion
+Elapsed time: 425 ms
+verify result
+reference drift: max=3 ULP, bound=12 ULP (K=64)
+PERF: instrs=58688, cycles=86043, IPC=0.682
+PASSED!
