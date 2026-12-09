@@ -78,6 +78,29 @@ python3 scripts/verify_repository.py --allow-changed-core
 The original runs used a Slurm cluster. Its job scripts and paths are described
 in the [reproduction guide](reports/optimization_next/reproduction.md).
 
+## Reproduce the reported results
+
+```bash
+scripts/reproduce_report.sh quick   # GEMM N and attention S up to 256: about 10 minutes
+scripts/reproduce_report.sh full    # adds 512, 1024 and tier T0: about 2 hours
+```
+
+The script reruns every measurement of the final report on the simulator and
+prints the cycle counts as tables: GEMM (generated code and five hand-written
+variants), attention, the tiers, the runs at tile depth 128, and the per-block
+profiles. The simulator is deterministic, so each count must equal the value
+recorded in `experiments/local/manifests/report.json`. Only the records of the
+new run are compared, not the earlier ones kept in this repository. A value
+that differs is printed with the recorded one beside it, and the last line
+counts equal, different and missing values:
+
+```
+56 values equal the recorded ones, 0 differ, 0 expected runs are missing (quick mode).
+```
+
+Times are for 12 cores; `JOBS=4 scripts/reproduce_report.sh quick` limits the
+number of simulations that run at once.
+
 ## Layout
 
 ```text
