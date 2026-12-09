@@ -1048,7 +1048,7 @@ dist/ source package from the committed tree after validation.
 
 ## 2026-12-06 — Workstation verification, store-ordering fix and matched baselines
 
-Branch `local-verification`. The pinned sources, the v3.0.1 toolchain and the
+Branch `report-final` (created as `local-verification`). The pinned sources, the v3.0.1 toolchain and the
 project hardware configuration were built on one Linux workstation
 (docs/reproduce_local.md). `TRITON_VORTEX_LOCAL=1` lifts the c00–c05 and
 scratch-path checks; without it compiler, driver and runner behave as before.
